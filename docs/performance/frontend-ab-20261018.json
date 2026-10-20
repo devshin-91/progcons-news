@@ -1,0 +1,586 @@
+{
+  "campaign": "ab-20261018-231320",
+  "comparison": {
+    "eligible_for_comparison": true,
+    "issues": [],
+    "runs": [
+      {
+        "run": "ab-20261018-231320-A1",
+        "variant": "streamlit"
+      },
+      {
+        "run": "ab-20261018-231320-B1",
+        "variant": "react"
+      },
+      {
+        "run": "ab-20261018-231320-B2",
+        "variant": "react"
+      },
+      {
+        "run": "ab-20261018-231320-A2",
+        "variant": "streamlit"
+      }
+    ],
+    "actions": {
+      "streamlit": {
+        "home": {
+          "samples": 24,
+          "mean": 1468.669,
+          "p50": 1382.302,
+          "p95": 1892.878,
+          "p99": 2037.472
+        },
+        "menu": {
+          "samples": 6,
+          "mean": 401.192,
+          "p50": 402.959,
+          "p95": 496.084,
+          "p99": 496.084
+        },
+        "detail_full": {
+          "samples": 6,
+          "mean": 1353.973,
+          "p50": 1232.47,
+          "p95": 1882.518,
+          "p99": 1882.518
+        },
+        "sources": {
+          "samples": 6,
+          "mean": 126.847,
+          "p50": 114.729,
+          "p95": 163.863,
+          "p99": 163.863
+        },
+        "graph": {
+          "samples": 6,
+          "mean": 439.988,
+          "p50": 431.277,
+          "p95": 481.843,
+          "p99": 481.843
+        },
+        "back": {
+          "samples": 6,
+          "mean": 337.504,
+          "p50": 329.804,
+          "p95": 377.425,
+          "p99": 377.425
+        }
+      },
+      "react": {
+        "home": {
+          "samples": 24,
+          "mean": 512.405,
+          "p50": 497.506,
+          "p95": 606.741,
+          "p99": 629.128
+        },
+        "menu": {
+          "samples": 6,
+          "mean": 119.549,
+          "p50": 118.204,
+          "p95": 129.227,
+          "p99": 129.227
+        },
+        "detail_full": {
+          "samples": 6,
+          "mean": 238.21,
+          "p50": 227.658,
+          "p95": 276.799,
+          "p99": 276.799
+        },
+        "sources": {
+          "samples": 6,
+          "mean": 93.195,
+          "p50": 93.055,
+          "p95": 94.487,
+          "p99": 94.487
+        },
+        "graph": {
+          "samples": 6,
+          "mean": 107.236,
+          "p50": 108.567,
+          "p95": 127.163,
+          "p99": 127.163
+        },
+        "back": {
+          "samples": 6,
+          "mean": 199.479,
+          "p50": 191.538,
+          "p95": 224.548,
+          "p99": 224.548
+        }
+      }
+    },
+    "linked_reads": {
+      "streamlit": 48,
+      "react": 36
+    },
+    "reduction_percent": {
+      "back": {
+        "mean": 40.896,
+        "p50": 41.924,
+        "p95": 40.505,
+        "p99": 40.505
+      },
+      "detail_full": {
+        "mean": 82.407,
+        "p50": 81.528,
+        "p95": 85.296,
+        "p99": 85.296
+      },
+      "graph": {
+        "mean": 75.628,
+        "p50": 74.827,
+        "p95": 73.609,
+        "p99": 73.609
+      },
+      "home": {
+        "mean": 65.111,
+        "p50": 64.009,
+        "p95": 67.946,
+        "p99": 69.122
+      },
+      "menu": {
+        "mean": 70.202,
+        "p50": 70.666,
+        "p95": 73.951,
+        "p99": 73.951
+      },
+      "sources": {
+        "mean": 26.53,
+        "p50": 18.891,
+        "p95": 42.338,
+        "p99": 42.338
+      }
+    },
+    "confidence_interval": null,
+    "note": "Descriptive measured comparison. No statistical significance or CI claimed. Shared deployment keeps Streamlit running in B; no decommissioning-memory/capacity claim."
+  },
+  "runs": [
+    {
+      "arm": "A1",
+      "run_label": "ab-20261018-231320-A1",
+      "variant": "streamlit",
+      "started_at_utc": "2026-10-18T14:13:39.533675+00:00",
+      "ended_at_utc": "2026-10-18T14:17:00.565706+00:00",
+      "elapsed_seconds": 201.27595220000057,
+      "visits": 12,
+      "action_count": 27,
+      "visit_failures": 0,
+      "skipped_capacity": 0,
+      "peak_contexts": 3,
+      "resource_samples": 24,
+      "minimum_ttl_at_proof_seconds": 3599,
+      "journey_action_sum": {
+        "samples": 3,
+        "mean": 3890.978,
+        "p50": 3937.295,
+        "p95": 3959.197,
+        "p99": 3959.197
+      },
+      "python_cpu_sample_mean_pct_one_core": 4.690416666666667,
+      "python_rss_sample_mean_mib": 342.14708333333334,
+      "http_finished_action_windows": 1134,
+      "ws_received_payload_bytes_action_windows": 1103228,
+      "processes": {
+        "fastapi": {
+          "cpu_sample_mean_pct_one_core": 0.13375,
+          "rss_sample_mean_mib": 122.67,
+          "rss_peak_mib": 122.67,
+          "pids": [
+            91063
+          ]
+        },
+        "streamlit": {
+          "cpu_sample_mean_pct_one_core": 4.556666666666667,
+          "rss_sample_mean_mib": 219.47708333333333,
+          "rss_peak_mib": 222.65,
+          "pids": [
+            91886
+          ]
+        }
+      },
+      "actions": {
+        "home": {
+          "samples": 12,
+          "mean": 1400.716,
+          "p50": 1335.328,
+          "p95": 1747.925,
+          "p99": 1747.925
+        },
+        "menu": {
+          "samples": 3,
+          "mean": 392.734,
+          "p50": 402.959,
+          "p95": 412.659,
+          "p99": 412.659
+        },
+        "detail_full": {
+          "samples": 3,
+          "mean": 1242.617,
+          "p50": 1232.47,
+          "p95": 1280.788,
+          "p99": 1280.788
+        },
+        "sources": {
+          "samples": 3,
+          "mean": 131.246,
+          "p50": 115.449,
+          "p95": 163.863,
+          "p99": 163.863
+        },
+        "graph": {
+          "samples": 3,
+          "mean": 436.822,
+          "p50": 431.277,
+          "p95": 464.292,
+          "p99": 464.292
+        },
+        "back": {
+          "samples": 3,
+          "mean": 346.272,
+          "p50": 346.308,
+          "p95": 362.706,
+          "p99": 362.706
+        }
+      }
+    },
+    {
+      "arm": "B1",
+      "run_label": "ab-20261018-231320-B1",
+      "variant": "react",
+      "started_at_utc": "2026-10-18T14:21:39.866565+00:00",
+      "ended_at_utc": "2026-10-18T14:24:58.232287+00:00",
+      "elapsed_seconds": 198.67326549999962,
+      "visits": 12,
+      "action_count": 27,
+      "visit_failures": 0,
+      "skipped_capacity": 0,
+      "peak_contexts": 3,
+      "resource_samples": 24,
+      "minimum_ttl_at_proof_seconds": 3120,
+      "journey_action_sum": {
+        "samples": 3,
+        "mean": 1276.407,
+        "p50": 1273.822,
+        "p95": 1305.738,
+        "p99": 1305.738
+      },
+      "python_cpu_sample_mean_pct_one_core": 0.58375,
+      "python_rss_sample_mean_mib": 344.89,
+      "http_finished_action_windows": 54,
+      "ws_received_payload_bytes_action_windows": 0,
+      "processes": {
+        "fastapi": {
+          "cpu_sample_mean_pct_one_core": 0.25666666666666665,
+          "rss_sample_mean_mib": 122.67,
+          "rss_peak_mib": 122.67,
+          "pids": [
+            91063
+          ]
+        },
+        "streamlit": {
+          "cpu_sample_mean_pct_one_core": 0.32708333333333334,
+          "rss_sample_mean_mib": 222.22,
+          "rss_peak_mib": 222.22,
+          "pids": [
+            91886
+          ]
+        }
+      },
+      "actions": {
+        "home": {
+          "samples": 12,
+          "mean": 516.151,
+          "p50": 499.723,
+          "p95": 606.741,
+          "p99": 606.741
+        },
+        "menu": {
+          "samples": 3,
+          "mean": 119.147,
+          "p50": 118.204,
+          "p95": 127.762,
+          "p99": 127.762
+        },
+        "detail_full": {
+          "samples": 3,
+          "mean": 232.639,
+          "p50": 228.027,
+          "p95": 243.29,
+          "p99": 243.29
+        },
+        "sources": {
+          "samples": 3,
+          "mean": 93.335,
+          "p50": 93.055,
+          "p95": 94.487,
+          "p99": 94.487
+        },
+        "graph": {
+          "samples": 3,
+          "mean": 110.505,
+          "p50": 109.962,
+          "p95": 127.163,
+          "p99": 127.163
+        },
+        "back": {
+          "samples": 3,
+          "mean": 202.003,
+          "p50": 205.154,
+          "p95": 209.418,
+          "p99": 209.418
+        }
+      }
+    },
+    {
+      "arm": "B2",
+      "run_label": "ab-20261018-231320-B2",
+      "variant": "react",
+      "started_at_utc": "2026-10-18T14:26:19.986835+00:00",
+      "ended_at_utc": "2026-10-18T14:29:38.433443+00:00",
+      "elapsed_seconds": 198.74633399999948,
+      "visits": 12,
+      "action_count": 27,
+      "visit_failures": 0,
+      "skipped_capacity": 0,
+      "peak_contexts": 3,
+      "resource_samples": 25,
+      "minimum_ttl_at_proof_seconds": 2841,
+      "journey_action_sum": {
+        "samples": 3,
+        "mean": 1254.788,
+        "p50": 1253.262,
+        "p95": 1311.982,
+        "p99": 1311.982
+      },
+      "python_cpu_sample_mean_pct_one_core": 0.574,
+      "python_rss_sample_mean_mib": 344.89,
+      "http_finished_action_windows": 54,
+      "ws_received_payload_bytes_action_windows": 0,
+      "processes": {
+        "fastapi": {
+          "cpu_sample_mean_pct_one_core": 0.2504,
+          "rss_sample_mean_mib": 122.67,
+          "rss_peak_mib": 122.67,
+          "pids": [
+            91063
+          ]
+        },
+        "streamlit": {
+          "cpu_sample_mean_pct_one_core": 0.3236,
+          "rss_sample_mean_mib": 222.22,
+          "rss_peak_mib": 222.22,
+          "pids": [
+            91886
+          ]
+        }
+      },
+      "actions": {
+        "home": {
+          "samples": 12,
+          "mean": 508.659,
+          "p50": 496.168,
+          "p95": 629.128,
+          "p99": 629.128
+        },
+        "menu": {
+          "samples": 3,
+          "mean": 119.952,
+          "p50": 118.489,
+          "p95": 129.227,
+          "p99": 129.227
+        },
+        "detail_full": {
+          "samples": 3,
+          "mean": 243.781,
+          "p50": 227.658,
+          "p95": 276.799,
+          "p99": 276.799
+        },
+        "sources": {
+          "samples": 3,
+          "mean": 93.055,
+          "p50": 93.115,
+          "p95": 93.563,
+          "p99": 93.563
+        },
+        "graph": {
+          "samples": 3,
+          "mean": 103.967,
+          "p50": 108.567,
+          "p95": 109.277,
+          "p99": 109.277
+        },
+        "back": {
+          "samples": 3,
+          "mean": 196.956,
+          "p50": 191.538,
+          "p95": 224.548,
+          "p99": 224.548
+        }
+      }
+    },
+    {
+      "arm": "A2",
+      "run_label": "ab-20261018-231320-A2",
+      "variant": "streamlit",
+      "started_at_utc": "2026-10-18T14:31:16.542509+00:00",
+      "ended_at_utc": "2026-10-18T14:34:38.986398+00:00",
+      "elapsed_seconds": 202.71333529999993,
+      "visits": 12,
+      "action_count": 27,
+      "visit_failures": 0,
+      "skipped_capacity": 0,
+      "peak_contexts": 3,
+      "resource_samples": 25,
+      "minimum_ttl_at_proof_seconds": 2547,
+      "journey_action_sum": {
+        "samples": 3,
+        "mean": 4273.89,
+        "p50": 3863.288,
+        "p95": 5134.239,
+        "p99": 5134.239
+      },
+      "python_cpu_sample_mean_pct_one_core": 4.4963999999999995,
+      "python_rss_sample_mean_mib": 345.366,
+      "http_finished_action_windows": 1140,
+      "ws_received_payload_bytes_action_windows": 1103201,
+      "processes": {
+        "fastapi": {
+          "cpu_sample_mean_pct_one_core": 0.142,
+          "rss_sample_mean_mib": 122.67,
+          "rss_peak_mib": 122.67,
+          "pids": [
+            91063
+          ]
+        },
+        "streamlit": {
+          "cpu_sample_mean_pct_one_core": 4.3544,
+          "rss_sample_mean_mib": 222.696,
+          "rss_peak_mib": 223.71,
+          "pids": [
+            91886
+          ]
+        }
+      },
+      "actions": {
+        "home": {
+          "samples": 12,
+          "mean": 1536.621,
+          "p50": 1394.012,
+          "p95": 2037.472,
+          "p99": 2037.472
+        },
+        "menu": {
+          "samples": 3,
+          "mean": 409.651,
+          "p50": 403.924,
+          "p95": 496.084,
+          "p99": 496.084
+        },
+        "detail_full": {
+          "samples": 3,
+          "mean": 1465.329,
+          "p50": 1329.961,
+          "p95": 1882.518,
+          "p99": 1882.518
+        },
+        "sources": {
+          "samples": 3,
+          "mean": 122.447,
+          "p50": 114.729,
+          "p95": 145.87,
+          "p99": 145.87
+        },
+        "graph": {
+          "samples": 3,
+          "mean": 443.154,
+          "p50": 448.593,
+          "p95": 481.843,
+          "p99": 481.843
+        },
+        "back": {
+          "samples": 3,
+          "mean": 328.736,
+          "p50": 312.559,
+          "p95": 377.425,
+          "p99": 377.425
+        }
+      }
+    }
+  ],
+  "aggregates": {
+    "streamlit": {
+      "visits": 24,
+      "resource_samples": 49,
+      "journey_action_sum": {
+        "samples": 6,
+        "mean": 4082.434,
+        "p50": 3863.288,
+        "p95": 5134.239,
+        "p99": 5134.239
+      },
+      "python_cpu_sample_mean_pct_one_core": 4.591428571428572,
+      "python_rss_sample_mean_mib": 343.78938775510204,
+      "http_finished_action_windows": 2274,
+      "http_failed_action_windows": 0,
+      "http_finished_action_windows_per_visit": 94.75,
+      "ws_received_payload_bytes_action_windows": 2206429
+    },
+    "react": {
+      "visits": 24,
+      "resource_samples": 49,
+      "journey_action_sum": {
+        "samples": 6,
+        "mean": 1265.598,
+        "p50": 1253.262,
+        "p95": 1311.982,
+        "p99": 1311.982
+      },
+      "python_cpu_sample_mean_pct_one_core": 0.5787755102040816,
+      "python_rss_sample_mean_mib": 344.89,
+      "http_finished_action_windows": 108,
+      "http_failed_action_windows": 0,
+      "http_finished_action_windows_per_visit": 4.5,
+      "ws_received_payload_bytes_action_windows": 0
+    }
+  },
+  "extra_reduction_percent": {
+    "journey_action_sum_mean": 68.99894799289794,
+    "python_cpu_sample_mean": 87.39443506089431,
+    "http_finished_action_windows": 95.25065963060686
+  },
+  "input_sha256": {
+    "ab-20261018-231320-A1/events.jsonl": "954d861b647cc14063fef825bf546360cb3268e1dbe0c302ed582dfcfbc5b5e3",
+    "ab-20261018-231320-A1/plan.json": "3735cbe20770d80561624cabaaf9a5e2e99e5b79a8e9aec271aea6aa314614e5",
+    "ab-20261018-231320-A1/server-proof.json": "96a5372b2794c6e29ac8e3a9abc14ae3832c67595c1ce25c95c31380fb2bc179",
+    "ab-20261018-231320-A1/summary.json": "0958390613fe159f217aa89bbffb3e1c7380e0d40f1cfb76a483e823006db337",
+    "ab-20261018-231320-A1/visits.json": "bc1f92812dec25ef0a558b3e7ffa6677a6453becfa6cf706a3d67703e587ce97",
+    "ab-20261018-231320-A2/events.jsonl": "8f2021c3d9c89fc924357b6d22774a7a1a01d47d4dc7cf0d9c00b80da3a607d7",
+    "ab-20261018-231320-A2/plan.json": "3735cbe20770d80561624cabaaf9a5e2e99e5b79a8e9aec271aea6aa314614e5",
+    "ab-20261018-231320-A2/server-proof.json": "ad3a93a3e027c45b3719ea52bf836e1fd1caf4e9487fc9d3a5fe0387905152c3",
+    "ab-20261018-231320-A2/summary.json": "38f2976acf52d836a5c127a9b762476139b84eef030d1e75eebff27ce0d176b7",
+    "ab-20261018-231320-A2/visits.json": "10a340f985bc4685713df53f07f3c47e70a0074e51bbe7775a9054ae6c9da0bb",
+    "ab-20261018-231320-B1/events.jsonl": "25653125e4be220b97ca5e534fcf5df5c45fb4dda593eb88a05796ae60e6c5f4",
+    "ab-20261018-231320-B1/plan.json": "3735cbe20770d80561624cabaaf9a5e2e99e5b79a8e9aec271aea6aa314614e5",
+    "ab-20261018-231320-B1/server-proof.json": "9bcb52b879d18211ff7a3209a3dd23b11a980b3a5c7cd965bd37cb57597a8e62",
+    "ab-20261018-231320-B1/summary.json": "e84664f9f7ab397a7e135ac85cbb853c62541cb4c83d53875d4eaf1994b0dedb",
+    "ab-20261018-231320-B1/visits.json": "6bd8c20400119e5f778106d94463e173660ff3e51e9c53bd9494de6ff19d1d06",
+    "ab-20261018-231320-B2/events.jsonl": "36b222356ec2c51f973f209901377e53941cdd0263858435e38abdc1e8a88a97",
+    "ab-20261018-231320-B2/plan.json": "3735cbe20770d80561624cabaaf9a5e2e99e5b79a8e9aec271aea6aa314614e5",
+    "ab-20261018-231320-B2/server-proof.json": "4769fea0a0f75fc337a3f31e500ca2f6882ff5aa86dbedca04d6f364ca08cd26",
+    "ab-20261018-231320-B2/summary.json": "60bb9b72aa002b746f5935f3b35a3d8b2028854f24166619007fabf8b295e2b4",
+    "ab-20261018-231320-B2/visits.json": "fbb6a62d9da55f75e80e68ba9c575fc91e7e27e78070e1dbb38288fddfdebce0",
+    "server/reads.jsonl": "467824564852c319f738507700fab588121db66a19c1577f0db5bb15c8ef6185",
+    "server/resources.jsonl": "12ca4e33d2151dffff8e20687700fe5bdeed6b7ed0ff5e664306061b7c4c6739",
+    "server/screens.jsonl": "d8587c99367cee4f6a653c896a0f4bf5d1cd2f3b8f628d5b9025d9801fd61b9f"
+  },
+  "methodology": {
+    "resource_aggregation": "Arithmetic mean of samples whose UTC timestamps lie inside each run window; no idle baseline subtraction.",
+    "cpu_unit": "100% equals one logical CPU core. API and UI Python processes only; not whole-host CPU.",
+    "http_scope": "requestfinished events during instrumented action windows only; not whole-session totals or byte counts.",
+    "journey_scope": "Sum of six instrumented action durations for full-journey visits; excludes dwell and planned arrival delays.",
+    "uncertainty": "Two runs per variant, peak 3 contexts; descriptive comparison without CI or significance claim."
+  }
+}

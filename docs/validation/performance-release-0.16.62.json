@@ -1,0 +1,35 @@
+{
+  "release": "0.16.62",
+  "application_implementation": "identical to 0.16.61 except __version__",
+  "targeted_pytest": {
+    "passed": 35,
+    "failed": 0,
+    "files": [
+      "tests/test_reader_update.py",
+      "tests/test_session_navigation.py"
+    ]
+  },
+  "archive_integration": [
+    {
+      "from_version": "0.16.60",
+      "apply": "passed",
+      "reapply": "passed",
+      "rollback": "passed",
+      "private_env_and_data_preservation": "passed"
+    },
+    {
+      "from_version": "0.16.61",
+      "apply": "passed",
+      "reapply": "passed",
+      "rollback": "passed",
+      "private_env_and_data_preservation": "passed"
+    }
+  ],
+  "documentation_checks": [
+    "relative links",
+    "Markdown fences",
+    "embedded Python parse",
+    "bash syntax",
+    "Korean text"
+  ]
+}

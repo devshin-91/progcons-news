@@ -1,0 +1,41 @@
+{
+  "version": "0.16.65",
+  "date": "2026-10-18",
+  "full_regression": {
+    "passed": 588,
+    "skipped": 40,
+    "seconds": 90.52
+  },
+  "latest_targeted_tests": {
+    "passed": 65,
+    "seconds": 4.53
+  },
+  "lint": "passed",
+  "uv_lock_check": "passed",
+  "upgrade_reapply_rollback": [
+    "0.16.63",
+    "0.16.64"
+  ],
+  "default_paid_chain": [
+    "claude-haiku-5-5",
+    "gemini-2.5-flash-lite"
+  ],
+  "verified": [
+    "separate paid Gemini key",
+    "confirmed Luna outage fallback",
+    "in-progress Batch waiting",
+    "partial expired Batch preservation",
+    "ambiguous submission held",
+    "unknown paid response held",
+    "restart-safe attempts",
+    "daily paid request cap",
+    "schema constraints",
+    "no policy refusal bypass"
+  ],
+  "not_verified": [
+    "authenticated inference",
+    "real charges",
+    "account permissions",
+    "Korean analysis quality"
+  ]
+}

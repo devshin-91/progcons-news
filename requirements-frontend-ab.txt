@@ -1,0 +1,2 @@
+# 16GB Windows client; compatible with the existing Playwright workload environment.
+playwright>=1.50,<2

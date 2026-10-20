@@ -1,0 +1,54 @@
+name: ProgCons CD (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful main-branch CI run ID
+        required: true
+        type: string
+      commit_sha:
+        description: Full 40-character commit SHA from that run
+        required: true
+        type: string
+      apply:
+        description: Apply after reviewing the plan and stopping writers (false = plan only)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: progcons-production-delivery
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    # Register only this trusted deployment host with the progcons-deploy label.
+    # PR CI always runs on GitHub-hosted runners, never here.
+    runs-on: [self-hosted, Linux, progcons-deploy]
+    environment: production
+    timeout-minutes: 15
+    steps:
+      # Deliberately no checkout and no script execution from an artifact.
+      # Install this reviewed tool outside the checkout before registering the runner.
+      - name: Fetch exact artifact and plan or apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REPOSITORY: ${{ github.repository }}
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          APPLY_DELIVERY: ${{ inputs.apply }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          delivery_dir="$(mktemp -d "$RUNNER_TEMP/progcons-delivery.XXXXXX")"
+          trap 'rm -rf -- "$delivery_dir"' EXIT
+          python3 /opt/progcons-cicd/cicd.py fetch \
+            --repository "$TARGET_REPOSITORY" --run-id "$CI_RUN_ID" \
+            --commit "$COMMIT_SHA" --output "$delivery_dir/artifact"
+          flags=()
+          if [[ "$APPLY_DELIVERY" == 'true' ]]; then flags+=(--apply); fi
+          python3 /opt/progcons-cicd/cicd.py deploy \
+            --config /etc/progcons-cicd.json \
+            --release "$delivery_dir/artifact/release.zip" \
+            --commit "$COMMIT_SHA" "${flags[@]}"

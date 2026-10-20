@@ -1,0 +1,22 @@
+{
+  "comments": [
+    {
+      "platform": "licensed-export",
+      "external_id": "sample-001",
+      "body": "대화를 통한 해결이 우선이라고 생각한다.",
+      "posted_at": "2026-09-20T01:00:00+09:00",
+      "like_count": 21,
+      "reply_count": 3,
+      "url": "https://example.com/comments/sample-001"
+    },
+    {
+      "platform": "licensed-export",
+      "external_id": "sample-002",
+      "body": "상대방의 조건이 검증되기 전에는 안보 대응이 먼저다.",
+      "posted_at": "2026-09-20T01:05:00+09:00",
+      "like_count": 18,
+      "reply_count": 5,
+      "url": "https://example.com/comments/sample-002"
+    }
+  ]
+}

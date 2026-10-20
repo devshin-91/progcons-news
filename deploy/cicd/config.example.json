@@ -1,0 +1,33 @@
+{
+  "project": "/home/ckstn/progcons-news-poc",
+  "state_dir": "/home/ckstn/progcons-cicd-state",
+  "maintenance_file": "/home/ckstn/progcons-cicd-maintenance.json",
+  "service": "progcons-api.service",
+  "api_user": "progcons-web",
+  "systemctl": "/usr/bin/systemctl",
+  "sudo": "/usr/bin/sudo",
+  "writer_units": [],
+  "probes": [
+    {
+      "url": "http://127.0.0.1:8000/ready",
+      "kind": "ready"
+    },
+    {
+      "url": "http://127.0.0.1/api/ready",
+      "kind": "ready"
+    },
+    {
+      "url": "http://127.0.0.1/_app/mode",
+      "kind": "json",
+      "equals": {
+        "mode": "react"
+      }
+    },
+    {
+      "url": "http://127.0.0.1/",
+      "kind": "contains",
+      "value": "<div id=\"root\">"
+    }
+  ],
+  "frontend_url": "http://127.0.0.1/"
+}

@@ -1,0 +1,3 @@
+# Install only after checking `command -v systemctl` and `visudo -cf`.
+# Existing project owner; never progcons-web. No Docker, shell, daemon-reload or wildcards.
+ckstn ALL=(root) NOPASSWD: /usr/bin/systemctl stop progcons-api.service, /usr/bin/systemctl start progcons-api.service

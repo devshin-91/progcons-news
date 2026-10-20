@@ -1,0 +1,16 @@
+{
+  "version": "0.16.64",
+  "date": "2026-10-18",
+  "full_regression": {
+    "passed": 572,
+    "skipped": 40
+  },
+  "latest_routing_tests": "132 passed in 6.13s",
+  "notes": [
+    "Full regression preceded final free-retry crash-recovery adjustment; relevant tests rerun after it.",
+    "Public OpenRouter catalog: 16 free model IDs and 16 zero-priced entries verified.",
+    "Groq and Gemini official HTML free-policy extraction verified.",
+    "No authenticated inference calls; account quotas, actual charges and Korean quality untested."
+  ],
+  "real_archive_upgrade_and_rollback": "passed"
+}

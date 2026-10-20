@@ -1,0 +1,279 @@
+{
+  "topic": {
+    "topic_id": 9005,
+    "category": "society",
+    "label": "가상 교육청, 교육과정 시범안 공개",
+    "keywords": [
+      "교육 기회",
+      "학습 접근",
+      "운영 부담"
+    ],
+    "issue_score": 0.66,
+    "snapshot_at": "2026-09-20T09:00:00+09:00",
+    "published_at": "2026-09-20T09:20:00+09:00",
+    "articles": [
+      {
+        "article_id": 90051,
+        "publisher": "가상매체 1",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 주요 내용",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 328
+      },
+      {
+        "article_id": 90052,
+        "publisher": "가상매체 2",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 검토할 비용",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 327
+      },
+      {
+        "article_id": 90053,
+        "publisher": "가상매체 3",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 확인할 지표",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 327
+      }
+    ]
+  },
+  "opinion": {
+    "status": "success",
+    "model": "gpt-demo",
+    "topic_id": 9005,
+    "framing": {
+      "issue_axes": [
+        {
+          "name": "교육 기회 대 운영 부담",
+          "progressive_position": "교육 기회",
+          "conservative_position": "운영 부담",
+          "neutral_position": "단계 확대",
+          "evidence_ids": [
+            "A90051:P001",
+            "A90052:P001"
+          ]
+        }
+      ],
+      "progressive_claims": [
+        {
+          "claim": "시범 교육과정의 학습 기회를 넓혀야 한다",
+          "explanation": "교육 기회과 공공적 편익을 우선한다.",
+          "article_ids": [
+            90051
+          ],
+          "evidence_ids": [
+            "A90051:P001"
+          ]
+        }
+      ],
+      "conservative_claims": [
+        {
+          "claim": "교사와 학교의 운영 부담을 확인한 뒤 확대해야 한다",
+          "explanation": "운영 부담과 단계적 시행을 우선한다.",
+          "article_ids": [
+            90052
+          ],
+          "evidence_ids": [
+            "A90052:P001"
+          ]
+        }
+      ],
+      "neutral_claims": [
+        {
+          "claim": "교육과정 시범안이 공개됐다",
+          "explanation": "가상 시나리오에서 확인된 사실이다.",
+          "article_ids": [
+            90053
+          ],
+          "evidence_ids": [
+            "A90053:P001"
+          ]
+        }
+      ],
+      "comparison_summary": "교육 기회 확대와 운영 부담 확인을 우선하는 시각을 비교한다.",
+      "limitations": [
+        "모든 기사와 댓글은 화면 예시를 위해 만든 가상 데이터다."
+      ]
+    },
+    "article_framing_ids": [],
+    "orientation_counts": {
+      "progressive": 1,
+      "conservative": 1,
+      "neutral": 1
+    },
+    "comment_orientation_counts": {
+      "progressive": 402,
+      "conservative": 461,
+      "neutral": 119
+    },
+    "comment_analysis_count": 982,
+    "keyword_impacts": [
+      {
+        "keyword": "교육 기회",
+        "orientation": "progressive",
+        "impact_score": 0.94,
+        "frequency": 388,
+        "engagement_score": 0.8553999999999999,
+        "relevance_score": 0.98,
+        "distinctiveness_score": 0.8271999999999999,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          500,
+          700
+        ]
+      },
+      {
+        "keyword": "학습 접근",
+        "orientation": "progressive",
+        "impact_score": 0.86,
+        "frequency": 291,
+        "engagement_score": 0.7826,
+        "relevance_score": 0.9,
+        "distinctiveness_score": 0.7568,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          501,
+          701
+        ]
+      },
+      {
+        "keyword": "공공 편익",
+        "orientation": "progressive",
+        "impact_score": 0.78,
+        "frequency": 204,
+        "engagement_score": 0.7098000000000001,
+        "relevance_score": 0.8200000000000001,
+        "distinctiveness_score": 0.6864,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          502,
+          702
+        ]
+      },
+      {
+        "keyword": "접근 개선",
+        "orientation": "progressive",
+        "impact_score": 0.67,
+        "frequency": 121,
+        "engagement_score": 0.6097,
+        "relevance_score": 0.7100000000000001,
+        "distinctiveness_score": 0.5896,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          503,
+          703
+        ]
+      },
+      {
+        "keyword": "운영 부담",
+        "orientation": "conservative",
+        "impact_score": 0.92,
+        "frequency": 351,
+        "engagement_score": 0.8372,
+        "relevance_score": 0.9600000000000001,
+        "distinctiveness_score": 0.8096,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          504,
+          704
+        ]
+      },
+      {
+        "keyword": "단계 확대",
+        "orientation": "conservative",
+        "impact_score": 0.84,
+        "frequency": 268,
+        "engagement_score": 0.7644,
+        "relevance_score": 0.88,
+        "distinctiveness_score": 0.7392,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          505,
+          705
+        ]
+      },
+      {
+        "keyword": "단계 시행",
+        "orientation": "conservative",
+        "impact_score": 0.75,
+        "frequency": 176,
+        "engagement_score": 0.6825,
+        "relevance_score": 0.79,
+        "distinctiveness_score": 0.66,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          506,
+          706
+        ]
+      },
+      {
+        "keyword": "성과 확인",
+        "orientation": "conservative",
+        "impact_score": 0.7,
+        "frequency": 147,
+        "engagement_score": 0.637,
+        "relevance_score": 0.74,
+        "distinctiveness_score": 0.616,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          507,
+          707
+        ]
+      },
+      {
+        "keyword": "사실 확인",
+        "orientation": "neutral",
+        "impact_score": 0.62,
+        "frequency": 98,
+        "engagement_score": 0.5642,
+        "relevance_score": 0.66,
+        "distinctiveness_score": 0.5456,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          508,
+          708
+        ]
+      },
+      {
+        "keyword": "지표 공개",
+        "orientation": "neutral",
+        "impact_score": 0.57,
+        "frequency": 81,
+        "engagement_score": 0.5186999999999999,
+        "relevance_score": 0.61,
+        "distinctiveness_score": 0.5015999999999999,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          509,
+          709
+        ]
+      }
+    ],
+    "keyword_relations": [],
+    "citations": [
+      {
+        "evidence_id": "A90051:P001",
+        "article_id": 90051,
+        "publisher": "가상매체 1",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 주요 내용",
+        "url": ""
+      },
+      {
+        "evidence_id": "A90052:P001",
+        "article_id": 90052,
+        "publisher": "가상매체 2",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 검토할 비용",
+        "url": ""
+      },
+      {
+        "evidence_id": "A90053:P001",
+        "article_id": 90053,
+        "publisher": "가상매체 3",
+        "title": "가상 교육청, 교육과정 시범안 공개 — 확인할 지표",
+        "url": ""
+      }
+    ],
+    "warnings": []
+  }
+}

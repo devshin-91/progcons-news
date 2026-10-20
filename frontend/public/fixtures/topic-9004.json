@@ -1,0 +1,279 @@
+{
+  "topic": {
+    "topic_id": 9004,
+    "category": "politics",
+    "label": "가상 시의회, 공공시설 예산안 논의",
+    "keywords": [
+      "시설 접근",
+      "주민 이용",
+      "예산 검토"
+    ],
+    "issue_score": 0.74,
+    "snapshot_at": "2026-09-20T09:00:00+09:00",
+    "published_at": "2026-09-20T09:20:00+09:00",
+    "articles": [
+      {
+        "article_id": 90041,
+        "publisher": "가상매체 1",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 주요 내용",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 1544
+      },
+      {
+        "article_id": 90042,
+        "publisher": "가상매체 2",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 검토할 비용",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 1543
+      },
+      {
+        "article_id": 90043,
+        "publisher": "가상매체 3",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 확인할 지표",
+        "url": "",
+        "published_at": "2026-09-20T08:30:00+09:00",
+        "comment_count": 1543
+      }
+    ]
+  },
+  "opinion": {
+    "status": "success",
+    "model": "gpt-demo",
+    "topic_id": 9004,
+    "framing": {
+      "issue_axes": [
+        {
+          "name": "시설 접근성 대 재정 건전성",
+          "progressive_position": "시설 접근",
+          "conservative_position": "예산 검토",
+          "neutral_position": "이용 효과",
+          "evidence_ids": [
+            "A90041:P001",
+            "A90042:P001"
+          ]
+        }
+      ],
+      "progressive_claims": [
+        {
+          "claim": "주민의 공공시설 접근성을 우선해 계획을 검토해야 한다",
+          "explanation": "시설 접근과 공공적 편익을 우선한다.",
+          "article_ids": [
+            90041
+          ],
+          "evidence_ids": [
+            "A90041:P001"
+          ]
+        }
+      ],
+      "conservative_claims": [
+        {
+          "claim": "예산 부담과 이용 효과를 먼저 확인해야 한다",
+          "explanation": "예산 검토과 단계적 시행을 우선한다.",
+          "article_ids": [
+            90042
+          ],
+          "evidence_ids": [
+            "A90042:P001"
+          ]
+        }
+      ],
+      "neutral_claims": [
+        {
+          "claim": "공공시설 예산안은 아직 논의 중이다",
+          "explanation": "가상 시나리오에서 확인된 사실이다.",
+          "article_ids": [
+            90043
+          ],
+          "evidence_ids": [
+            "A90043:P001"
+          ]
+        }
+      ],
+      "comparison_summary": "시설 접근 확대와 예산 검토 확인을 우선하는 시각을 비교한다.",
+      "limitations": [
+        "모든 기사와 댓글은 화면 예시를 위해 만든 가상 데이터다."
+      ]
+    },
+    "article_framing_ids": [],
+    "orientation_counts": {
+      "progressive": 1,
+      "conservative": 1,
+      "neutral": 1
+    },
+    "comment_orientation_counts": {
+      "progressive": 1898,
+      "conservative": 2176,
+      "neutral": 556
+    },
+    "comment_analysis_count": 4630,
+    "keyword_impacts": [
+      {
+        "keyword": "시설 접근",
+        "orientation": "progressive",
+        "impact_score": 0.94,
+        "frequency": 388,
+        "engagement_score": 0.8553999999999999,
+        "relevance_score": 0.98,
+        "distinctiveness_score": 0.8271999999999999,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          500,
+          700
+        ]
+      },
+      {
+        "keyword": "주민 이용",
+        "orientation": "progressive",
+        "impact_score": 0.86,
+        "frequency": 291,
+        "engagement_score": 0.7826,
+        "relevance_score": 0.9,
+        "distinctiveness_score": 0.7568,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          501,
+          701
+        ]
+      },
+      {
+        "keyword": "공공 편익",
+        "orientation": "progressive",
+        "impact_score": 0.78,
+        "frequency": 204,
+        "engagement_score": 0.7098000000000001,
+        "relevance_score": 0.8200000000000001,
+        "distinctiveness_score": 0.6864,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          502,
+          702
+        ]
+      },
+      {
+        "keyword": "접근 개선",
+        "orientation": "progressive",
+        "impact_score": 0.67,
+        "frequency": 121,
+        "engagement_score": 0.6097,
+        "relevance_score": 0.7100000000000001,
+        "distinctiveness_score": 0.5896,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          503,
+          703
+        ]
+      },
+      {
+        "keyword": "예산 검토",
+        "orientation": "conservative",
+        "impact_score": 0.92,
+        "frequency": 351,
+        "engagement_score": 0.8372,
+        "relevance_score": 0.9600000000000001,
+        "distinctiveness_score": 0.8096,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          504,
+          704
+        ]
+      },
+      {
+        "keyword": "이용 효과",
+        "orientation": "conservative",
+        "impact_score": 0.84,
+        "frequency": 268,
+        "engagement_score": 0.7644,
+        "relevance_score": 0.88,
+        "distinctiveness_score": 0.7392,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          505,
+          705
+        ]
+      },
+      {
+        "keyword": "단계 시행",
+        "orientation": "conservative",
+        "impact_score": 0.75,
+        "frequency": 176,
+        "engagement_score": 0.6825,
+        "relevance_score": 0.79,
+        "distinctiveness_score": 0.66,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          506,
+          706
+        ]
+      },
+      {
+        "keyword": "성과 확인",
+        "orientation": "conservative",
+        "impact_score": 0.7,
+        "frequency": 147,
+        "engagement_score": 0.637,
+        "relevance_score": 0.74,
+        "distinctiveness_score": 0.616,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          507,
+          707
+        ]
+      },
+      {
+        "keyword": "사실 확인",
+        "orientation": "neutral",
+        "impact_score": 0.62,
+        "frequency": 98,
+        "engagement_score": 0.5642,
+        "relevance_score": 0.66,
+        "distinctiveness_score": 0.5456,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          508,
+          708
+        ]
+      },
+      {
+        "keyword": "지표 공개",
+        "orientation": "neutral",
+        "impact_score": 0.57,
+        "frequency": 81,
+        "engagement_score": 0.5186999999999999,
+        "relevance_score": 0.61,
+        "distinctiveness_score": 0.5015999999999999,
+        "confidence_score": 0.86,
+        "comment_ids": [
+          509,
+          709
+        ]
+      }
+    ],
+    "keyword_relations": [],
+    "citations": [
+      {
+        "evidence_id": "A90041:P001",
+        "article_id": 90041,
+        "publisher": "가상매체 1",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 주요 내용",
+        "url": ""
+      },
+      {
+        "evidence_id": "A90042:P001",
+        "article_id": 90042,
+        "publisher": "가상매체 2",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 검토할 비용",
+        "url": ""
+      },
+      {
+        "evidence_id": "A90043:P001",
+        "article_id": 90043,
+        "publisher": "가상매체 3",
+        "title": "가상 시의회, 공공시설 예산안 논의 — 확인할 지표",
+        "url": ""
+      }
+    ],
+    "warnings": []
+  }
+}

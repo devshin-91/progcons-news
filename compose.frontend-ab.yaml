@@ -1,0 +1,9 @@
+# Optional overlay. Same Nginx instance: A stays on :80, React B is added on :8081.
+# No DB/API/UI service or data volume is replaced.
+services:
+  nginx:
+    ports:
+      - "${PROGCONS_FRONTEND_AB_PORT:-8081}:8081"
+    volumes:
+      - ./frontend/dist-ab:/usr/share/nginx/progcons-react:ro
+      - ./deploy/nginx/frontend-ab.conf:/etc/nginx/templates/frontend-ab.conf.template:ro

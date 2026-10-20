@@ -1,0 +1,508 @@
+{
+  "scenario": "synthetic-local-reader-cold",
+  "summaries": {
+    "eager": {
+      "processes": 3,
+      "first_read_ms_median": 179.0295,
+      "first_read_ms_mean": 176.4129,
+      "engine_initialized": 3,
+      "models_imported": 3,
+      "first_read_sql_queries": 0
+    },
+    "deferred": {
+      "processes": 3,
+      "first_read_ms_median": 5.9726,
+      "first_read_ms_mean": 5.8438,
+      "engine_initialized": 0,
+      "models_imported": 0,
+      "first_read_sql_queries": 0
+    }
+  },
+  "all_payloads_equal": true,
+  "runs": [
+    {
+      "lazy": false,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:42.431715+00:00",
+        "version": "0.16.56",
+        "pid": 6,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "5add3e50de4c4497908ceeed22eca682",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": false,
+        "duration_ms": 183.6135,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 3.2596,
+            "error_type": null
+          },
+          {
+            "name": "db_import",
+            "duration_ms": 146.4749,
+            "error_type": null
+          },
+          {
+            "name": "engine_build",
+            "duration_ms": 6.6141,
+            "error_type": null
+          },
+          {
+            "name": "loader_import",
+            "duration_ms": 23.9987,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 181.0519,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.2349,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.0051,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.0057,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.001,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.9581,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.4373,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.6716339996492025,
+        1.23773599989363,
+        1.3388779989327304
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": true,
+      "models_imported": true,
+      "presentation_imported": true
+    },
+    {
+      "lazy": true,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:43.325243+00:00",
+        "version": "0.16.56",
+        "pid": 7,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "d002266e117a4ff9bf44b1e5aece8333",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": true,
+        "duration_ms": 5.5264,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 3.104,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 3.3671,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.2178,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.003,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.005,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.0011,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.6562,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.0819,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.6532360004930524,
+        1.2874300009571016,
+        1.2654080001084367
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": false,
+      "models_imported": false,
+      "presentation_imported": false
+    },
+    {
+      "lazy": true,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:44.001591+00:00",
+        "version": "0.16.56",
+        "pid": 8,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "c24333a4ddf041d7a48e11ed1da489ae",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": true,
+        "duration_ms": 6.0323,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 3.487,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 3.7542,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.3723,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.0043,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.0066,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.0008,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.6442,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.1995,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.7739880004228326,
+        1.2964849993295502,
+        1.308503000473138
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": false,
+      "models_imported": false,
+      "presentation_imported": false
+    },
+    {
+      "lazy": false,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:44.658461+00:00",
+        "version": "0.16.56",
+        "pid": 9,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "7202dd4996ac4556aacdf0c69691a84e",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": false,
+        "duration_ms": 166.5957,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 2.9939,
+            "error_type": null
+          },
+          {
+            "name": "db_import",
+            "duration_ms": 132.7285,
+            "error_type": null
+          },
+          {
+            "name": "engine_build",
+            "duration_ms": 6.3607,
+            "error_type": null
+          },
+          {
+            "name": "loader_import",
+            "duration_ms": 21.6528,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 164.1922,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.2103,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.005,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.0049,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.0009,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.8499,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.2722,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.5107990002434235,
+        1.2764140010403935,
+        1.2284010008443147
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": true,
+      "models_imported": true,
+      "presentation_imported": true
+    },
+    {
+      "lazy": false,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:45.539418+00:00",
+        "version": "0.16.56",
+        "pid": 10,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "ae49910d088a4f53b5fcaeae3cd43ca6",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": false,
+        "duration_ms": 179.0295,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 2.983,
+            "error_type": null
+          },
+          {
+            "name": "db_import",
+            "duration_ms": 143.0867,
+            "error_type": null
+          },
+          {
+            "name": "engine_build",
+            "duration_ms": 7.6645,
+            "error_type": null
+          },
+          {
+            "name": "loader_import",
+            "duration_ms": 22.5321,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 176.7101,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.2156,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.0043,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.0052,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.001,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.7842,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.1935,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.6633099985483568,
+        1.3165150012355298,
+        1.2285819993849145
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": true,
+      "models_imported": true,
+      "presentation_imported": true
+    },
+    {
+      "lazy": true,
+      "first_read": {
+        "timestamp_utc": "2026-10-16T16:25:46.485541+00:00",
+        "version": "0.16.56",
+        "pid": 11,
+        "source": "ui",
+        "transport": "local",
+        "operation": "home",
+        "run_id": "synthetic",
+        "trace_id": "8231ec86d4cc4cf8b7cc5d6e6257bdf4",
+        "backend_config_sha256": "55594c4ac9630ec8b5883b95b61c4c45611737cecd190ecb0428fa956a16642b",
+        "local_backend_lazy": true,
+        "duration_ms": 5.9726,
+        "error_type": null,
+        "sql_observed": true,
+        "sql_queries": 0,
+        "sql_errors": 0,
+        "sql_ms": 0.0,
+        "stages": [
+          {
+            "name": "local_settings",
+            "duration_ms": 3.4116,
+            "error_type": null
+          },
+          {
+            "name": "backend_open",
+            "duration_ms": 3.7054,
+            "error_type": null
+          },
+          {
+            "name": "cache_import",
+            "duration_ms": 0.2617,
+            "error_type": null
+          },
+          {
+            "name": "redis_client",
+            "duration_ms": 0.0035,
+            "error_type": null
+          },
+          {
+            "name": "redis_generation",
+            "duration_ms": 0.0065,
+            "error_type": null
+          },
+          {
+            "name": "redis_get",
+            "duration_ms": 0.0016,
+            "error_type": null
+          },
+          {
+            "name": "cache_decode",
+            "duration_ms": 1.5025,
+            "error_type": null
+          },
+          {
+            "name": "cache_read",
+            "duration_ms": 2.1838,
+            "error_type": null
+          }
+        ]
+      },
+      "steady_ms": [
+        1.9092820002697408,
+        1.3195490009820787,
+        1.457227999708266
+      ],
+      "snapshot_bytes": 983271,
+      "payload_sha256": "7054ffba8b7ad243c0871339604f908374a85367bc447ef402331315b614f328",
+      "engine_initialized": false,
+      "models_imported": false,
+      "presentation_imported": false
+    }
+  ],
+  "note": "Fresh Python per run, UI imports excluded, synthetic cache only; no real Redis/DB/browser. First reads retained. Not a two-laptop performance improvement claim."
+}

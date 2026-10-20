@@ -1,0 +1,4 @@
+services:
+  nginx:
+    volumes:
+      - ./deploy/nginx/runtime-streamlit.conf:/etc/nginx/templates/default.conf.template:ro

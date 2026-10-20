@@ -1,0 +1,26 @@
+{
+  "frontend_version": "0.3.0",
+  "baseline_backend_version": "0.16.65",
+  "source_archive": "progcons-news-poc-0.16.65-paid-backup.zip",
+  "library_version": "141",
+  "source_archive_sha256": "e85cef7a0ba9f79c5269936d186df0492300b7d1e1d34f7e77b9bd0aa6d095a0",
+  "api_module_sha256": "ac3d30087bc3cb6a5e184f486fe96cd3c0710b11ac3cc8cdc87368a414e34090",
+  "api_module_identical_to_original_frontend_baseline": true,
+  "reads": [
+    "GET /home?briefing_date=YYYY-MM-DD&top_limit=5&category_limit=100&ready_only=true",
+    "GET /topics/{topic_id}/page"
+  ],
+  "optional_manual_probe": "GET /health (not /ready)",
+  "expected_existing_server_defaults": {
+    "HOME_SHARED_SNAPSHOT_ENABLED": true,
+    "PROGCONS_UI_FORCE_API": false,
+    "PROGCONS_LOCAL_BACKEND_LAZY": true,
+    "PROGCONS_UI_SESSION_NAVIGATION": true,
+    "HOME_AUTO_REFRESH_SECONDS": 60
+  },
+  "defaults_not_observed_live": true,
+  "backend_mutated": false,
+  "real_backend_connection_tested": false,
+  "browser_e2e_tested": false,
+  "integration": "frontend/ in same repository; separate runtime; A 80 / B 8081"
+}

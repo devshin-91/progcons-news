@@ -1,0 +1,95 @@
+{
+  "date": "2026-10-18",
+  "backend_source": "0.16.65-paid-backup",
+  "frontend_version": "0.3.0",
+  "integration": "same repo, separate runtime",
+  "backend_core_preserved": true,
+  "frontend_tests": {
+    "passed": 25,
+    "failed": 0
+  },
+  "ab_gate_installer_monitor_tests": {
+    "passed": 14,
+    "failed": 0
+  },
+  "typescript_production_build": true,
+  "ab_static_build": {
+    "frontend_version": "0.3.0",
+    "backend_baseline": "0.16.65",
+    "build_kind": "frontend-ab",
+    "settings": {
+      "VITE_DATA_MODE": "api",
+      "VITE_API_BASE": "/api",
+      "VITE_CACHE_MODE": "off",
+      "VITE_DETAIL_LAYOUT": "full",
+      "VITE_AB_MODE": "true",
+      "VITE_METRICS_ENABLED": "true",
+      "VITE_TRACE_ENABLED": "true",
+      "VITE_AUTO_REFRESH_SECONDS": "60",
+      "VITE_RUN_ID": "frontend-ab"
+    },
+    "lock_sha256": "c4ddd470568666aacf922b8fc12fe87409c76822978e55847a8d75e80132d0ed"
+  },
+  "python_syntax": true,
+  "live_server_connected": false,
+  "real_browser_smoke": true,
+  "two_laptop_ab_performance": true,
+  "measured_reduction_percent": {
+    "back": 40.896,
+    "detail_full": 82.407,
+    "graph": 75.628,
+    "home": 65.111,
+    "menu": 70.202,
+    "sources": 26.53
+  },
+  "limitations": [
+    "Assistant workspace did not connect to the LAN service; analysis uses user-uploaded execution and server logs.",
+    "48 visits; actual peak 3 contexts; only two runs per variant. No capacity, significance, or CI claim.",
+    "Python CPU is a sample mean of API/UI processes; whole-host and browser cost are not quantified.",
+    "Streamlit remained running in React arms; no decommissioning-memory claim.",
+    "Synthetic unit test results are separate from the measured trial data."
+  ],
+  "lan_probe": {
+    "attempt": "single bounded GET to previously used LAN API address",
+    "address_not_reconfirmed": true,
+    "connected": false,
+    "error_type": "URLError"
+  },
+  "actual_archive_installer": {
+    "from": "0.16.63",
+    "apply": true,
+    "reapply_idempotent": true,
+    "private_env_data_and_backend_preserved": true
+  },
+  "ab_response_hash_fix": {
+    "runner_version": "2026-10-18.2",
+    "response_hash_version": "utc-iso-v1",
+    "ab_gate_installer_monitor_tests_passed": 17,
+    "patch_install_reapply_backup_private_preservation": true,
+    "live_user_server_retest": false
+  },
+  "streamlit_graph_adapter_fix": {
+    "revision": "2026-10-18.graph1",
+    "observed_user_failure": "Locator.check blocked by radiogroup/navigation pointer interception",
+    "interaction": "visible label click, centered scroll, selected-state and cloud-removal checks",
+    "forced_pointer_action": false,
+    "existing_ab_tests_passed": 17,
+    "installer_apply_backup_reapply_checked": true,
+    "live_user_browser_retest": true
+  },
+  "user_environment_live_api_verified": true,
+  "measurement_origin": "User-executed two-laptop trials; uploaded run folders and server logs independently verified.",
+  "measured_campaign": {
+    "id": "ab-20261018-231320",
+    "eligible_for_comparison": true,
+    "issues": [],
+    "visits": 48,
+    "browser_actions": 108,
+    "peak_contexts": 3,
+    "linked_cache_only_reads": {
+      "streamlit": 48,
+      "react": 36
+    },
+    "full_journey_action_sum_reduction_percent": 68.99894799289794
+  }
+}

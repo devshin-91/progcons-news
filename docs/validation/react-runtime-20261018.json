@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-18",
+  "scope": "React default runtime implementation; actual server rollout pending",
+  "frontend_unit_tests": {
+    "passed": 25
+  },
+  "runtime_python_tests": {
+    "passed": 11
+  },
+  "frontend_ab_regression_tests": {
+    "passed": 17
+  },
+  "runtime_build": {
+    "passed": true,
+    "frontend_version": "0.3.0",
+    "backend_baseline": "0.16.65",
+    "build_kind": "frontend-runtime",
+    "settings": {
+      "VITE_DATA_MODE": "api",
+      "VITE_API_BASE": "/api",
+      "VITE_CACHE_MODE": "off",
+      "VITE_DETAIL_LAYOUT": "full",
+      "VITE_AB_MODE": "false",
+      "VITE_DIAGNOSTICS_ENABLED": "false",
+      "VITE_METRICS_ENABLED": "false",
+      "VITE_TRACE_ENABLED": "false",
+      "VITE_AUTO_REFRESH_SECONDS": "60",
+      "VITE_RUN_ID": "runtime"
+    },
+    "source_sha256": "f5128ca9db9b24fb60a94e40e96c226a9303fa1ba621fcb079a1fb5cd251f8d9",
+    "lock_sha256": "c4ddd470568666aacf922b8fc12fe87409c76822978e55847a8d75e80132d0ed"
+  },
+  "installer_checks": {
+    "private_backend_data_logs_and_ab_plan_preserved": true,
+    "changed_files_backed_up": true,
+    "second_apply_idempotent": true,
+    "installed_source_matches_prebuilt": true,
+    "symlink_rejected": true
+  },
+  "not_executed": [
+    "Docker/Nginx container rollout",
+    "Windows PowerShell LAN helper",
+    "new runtime browser functional QA"
+  ],
+  "limitations": "Docker and PowerShell unavailable; Chromium download failed. Existing ABBA evidence remains separate."
+}

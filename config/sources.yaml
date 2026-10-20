@@ -1,0 +1,221 @@
+sources:
+  # 비공개 연구 PoC의 21개 뉴스 발견 소스. 외부 공개·상업 배포에는 출처별 이용조건을 검토하세요.
+  # NAVER API HUB Search API: NAVER_CLIENT_ID / NAVER_CLIENT_SECRET가 있을 때만 활성화됩니다.
+  - id: naver-politics
+    kind: naver
+    enabled: true
+    category: politics
+    queries: ["정치", "정부 정책", "국회"]
+    max_items: 300
+
+  - id: naver-economy
+    kind: naver
+    enabled: true
+    category: economy
+    queries: ["경제", "금리", "부동산 정책"]
+    max_items: 300
+
+  - id: naver-society
+    kind: naver
+    enabled: true
+    category: society
+    queries: ["사회", "교육 정책", "노동"]
+    max_items: 300
+
+  - id: naver-world
+    kind: naver
+    enabled: true
+    category: international
+    queries: ["국제", "외교", "안보"]
+    max_items: 300
+
+  - id: naver-tech
+    kind: naver
+    enabled: true
+    category: tech_science
+    queries: ["인공지능", "과학기술", "플랫폼 규제", "IT", "우주", "기술 발표"]
+    max_items: 300
+
+  - id: naver-culture
+    kind: naver
+    enabled: true
+    category: culture
+    queries: ["문화", "방송", "콘텐츠 산업", "영화 논란", "문화 예술"]
+    max_items: 300
+
+  # Google News에는 일반 뉴스 검색용 공식 API가 없어, HTML 크롤링 대신 검색 RSS를 사용합니다.
+  # 지역·언어는 .env의 GOOGLE_NEWS_LANGUAGE/COUNTRY/EDITION으로 고정합니다.
+  - id: google-politics
+    kind: google_news
+    enabled: true
+    category: politics
+    queries: ["정치", "정부 정책", "국회"]
+    max_items: 100
+
+  - id: google-economy
+    kind: google_news
+    enabled: true
+    category: economy
+    queries: ["경제", "금리", "부동산 정책"]
+    max_items: 100
+
+  - id: google-society
+    kind: google_news
+    enabled: true
+    category: society
+    queries: ["사회", "교육 정책", "노동"]
+    max_items: 100
+
+  - id: google-world
+    kind: google_news
+    enabled: true
+    category: international
+    queries: ["국제", "외교", "안보"]
+    max_items: 100
+
+  - id: google-tech
+    kind: google_news
+    enabled: true
+    category: tech_science
+    queries: ["인공지능", "과학기술", "플랫폼 규제", "IT", "우주", "기술 발표"]
+    max_items: 100
+
+  - id: google-culture
+    kind: google_news
+    enabled: true
+    category: culture
+    queries: ["문화", "방송", "콘텐츠 산업", "영화 논란", "문화 예술"]
+    max_items: 100
+
+  # Kakao의 현재 Daum 검색 API에는 전용 뉴스 endpoint가 없습니다.
+  # 공식 웹문서 검색에 Daum News 도메인 필터를 적용합니다. 기본 활성화이므로 REST API 키가 필요합니다.
+  - id: daum-politics
+    kind: daum
+    enabled: true
+    category: politics
+    queries: ["정치", "정부 정책", "국회"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  - id: daum-economy
+    kind: daum
+    enabled: true
+    category: economy
+    queries: ["경제", "금리", "부동산 정책"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  - id: daum-society
+    kind: daum
+    enabled: true
+    category: society
+    queries: ["사회", "교육 정책", "노동"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  - id: daum-world
+    kind: daum
+    enabled: true
+    category: international
+    queries: ["국제", "외교", "안보"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  - id: daum-tech
+    kind: daum
+    enabled: true
+    category: tech_science
+    queries: ["인공지능", "과학기술", "플랫폼 규제", "IT", "우주", "기술 발표"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  - id: daum-culture
+    kind: daum
+    enabled: true
+    category: culture
+    queries: ["문화", "방송", "콘텐츠 산업", "영화 논란", "문화 예술"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  # 스포츠는 독립 분야 Agent가 담당합니다. 기본 검색어 + Agent 추가 검색어를 사용합니다.
+  - id: naver-sports
+    kind: naver
+    enabled: true
+    category: sports
+    queries: ["스포츠", "축구", "야구", "국제대회", "스포츠 논란"]
+    max_items: 300
+
+  - id: google-sports
+    kind: google_news
+    enabled: true
+    category: sports
+    queries: ["스포츠", "축구", "야구", "국제대회", "스포츠 논란"]
+    max_items: 100
+
+  - id: daum-sports
+    kind: daum
+    enabled: true
+    category: sports
+    queries: ["스포츠", "축구", "야구", "국제대회", "스포츠 논란"]
+    allowed_domains: ["v.daum.net", "news.daum.net"]
+    max_items: 100
+
+  # RSS 예시. 원 제공처의 저장·로컬 분석·외부 LLM 입력·공개 허락을 각각 확인하세요.
+  - id: sample-rss
+    kind: rss
+    enabled: false
+    category: society
+    url: "https://example.com/rss.xml"
+    publisher: "Example News"
+    allowed_domains: ["example.com"]
+    # rights_reference: "계약/라이선스 식별자와 적용 범위"
+    # rights_for_storage: true
+    # rights_for_local_analysis: true
+    # rights_for_ai: true
+    # rights_for_public_display: true
+    # rights_for_full_text: true
+    fetch_body: false
+
+  # 정적 HTML 목록 페이지 예시.
+  - id: sample-html
+    kind: html
+    enabled: false
+    category: politics
+    url: "https://example.com/politics"
+    publisher: "Example News"
+    allowed_domains: ["example.com"]
+    # rights_reference: "계약/라이선스 식별자와 적용 범위"
+    # rights_for_storage: true
+    # rights_for_local_analysis: true
+    # rights_for_ai: true
+    # rights_for_public_display: true
+    # rights_for_full_text: true
+    selectors:
+      article: "article"
+      title: "h2"
+      link: "a"
+      published_at: "time"
+      summary: "p"
+
+  # JavaScript 렌더링 목록 페이지 예시. pip install -e '.[browser]' 및
+  # playwright install chromium 이후 켜세요.
+  - id: sample-browser
+    kind: browser
+    enabled: false
+    category: international
+    url: "https://example.com/world"
+    publisher: "Example News"
+    allowed_domains: ["example.com"]
+    # rights_reference: "계약/라이선스 식별자와 적용 범위"
+    # rights_for_storage: true
+    # rights_for_local_analysis: true
+    # rights_for_ai: true
+    # rights_for_public_display: true
+    # rights_for_full_text: true
+    wait_for: "article"
+    selectors:
+      article: "article"
+      title: "h2"
+      link: "a"
+      published_at: "time"
+      summary: "p"
