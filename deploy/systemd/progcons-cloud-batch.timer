@@ -1,0 +1,11 @@
+[Unit]
+Description=Check pending ProgCons Batch work every minute
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=60s
+AccuracySec=1s
+Unit=progcons-cloud-batch.service
+
+[Install]
+WantedBy=timers.target
