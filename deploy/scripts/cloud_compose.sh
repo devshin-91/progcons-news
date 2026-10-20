@@ -11,4 +11,5 @@ exec sudo docker compose \
   --env-file "$project_root/.env.compose" \
   -p progcons-cloud \
   -f "$project_root/compose.yaml" \
-  -f "$project_root/compose.runtime-react.yaml" "$@"
+  -f "$project_root/compose.runtime-react.yaml" \
+  -f "$project_root/compose.cloud.yaml" "$@"

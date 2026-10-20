@@ -4,3 +4,8 @@ RUN set -eu; \
     apk add --no-cache --upgrade 'zlib>=1.3.2-r1'; \
     apk query --from installed --fields name,version --format json '*'; \
     nginx -v
+
+# Allow nginx workers to access the host API socket.
+RUN addgroup -S -g 60000 progcons-api \
+    && addgroup nginx progcons-api \
+    && id nginx
