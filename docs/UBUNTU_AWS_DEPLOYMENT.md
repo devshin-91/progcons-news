@@ -1,5 +1,6 @@
 # Ubuntu·AWS 배포 가이드
 
+> 2026-10-20: SEC 보안 패치 및 systemd/CD가 적용된 기존 호스트의 이름 변경은 [전용 이전 안내](PROJECT_RENAME_20261020.md)를 따른다. 아래 일반 설치·교체 절차를 해당 호스트에 그대로 실행하지 않는다.
 > 2026-10-15 문서 개정 / 코드 0.16.53 유지. 처음 설치할 때는 [Ubuntu·WSL 전체 설치 순서](UBUNTU_SETUP.md)를 먼저 따른다. 현재 예약·공개 시각은 [고정 브리핑 시간표](FIXED_BRIEFING_SCHEDULE.md)를 따른다.
 
 > `.env.example`의 `RIGHTS_PROFILE=research`는 기존 비공개 수집·분석을 실행합니다. 외부 공개 전에는 [출처별 이용 조건](PORTFOLIO_RIGHTS.md)과 [임시 데이터 보관 정책](DATA_RETENTION.md)을 확인하세요. 가상 데모는 `RIGHTS_PROFILE=portfolio`입니다.
@@ -15,8 +16,8 @@
 ## 기존 EC2에서 압축본 교체 (PostgreSQL 데이터 유지)
 
 다음은 **한 서버 테스트 구성**, 기존 프로젝트 경로
-`/home/ubuntu/progcons-news-poc`, Docker PostgreSQL·Redis, 호스트 Python API·UI를
-가정한다. 새 `progcons-news-poc.zip`을 `/home/ubuntu`에 업로드한 뒤 진행한다.
+`/home/ubuntu/progcons-news`, Docker PostgreSQL·Redis, 호스트 Python API·UI를
+가정한다. 새 `progcons-news.zip`을 `/home/ubuntu`에 업로드한 뒤 진행한다.
 DB 서버를 분리했다면 DB 서버의 파일과 볼륨은 건드리지 않고 앱·worker 서버의 코드만
 각각 교체한다. 기존 DB를 새로 만들거나 복원하는 절차가 아니다.
 
@@ -28,7 +29,7 @@ DB 서버를 분리했다면 DB 서버의 파일과 볼륨은 건드리지 않�
 실행한다.
 
 ```bash
-cd /home/ubuntu/progcons-news-poc
+cd /home/ubuntu/progcons-news
 source venv/bin/activate
 python -m progcons.cli background status all
 python -m progcons.cli background stop schedule
@@ -50,7 +51,7 @@ DB가 호스트 설치 또는 별도 서버라면 Docker 방식 대신
 ### 2. 새 파일을 준비하고 동일한 프로젝트 경로로 교체
 
 아래 명령은 **같은 SSH 셸에서 연속 실행**한다. 압축본의 최상위 디렉터리는
-`progcons-news-poc/`이다. 기존 폴더를 남겨 둬 설정과 로컬 입력을 보존한다.
+`progcons-news/`이다. 기존 폴더를 남겨 둬 설정과 로컬 입력을 보존한다.
 WinSCP로 **동일 경로에 파일을 병합·덮어쓴 경우**에는 이동·복사 명령을 실행할 필요가
 없다. 다만 원격 폴더를 삭제하거나 동기화의 ‘대상에만 있는 파일 삭제’ 기능을 사용하면
 `.env`, `data/`, `logs/`, `backups/`를 잃을 수 있다. 덮어쓰기 전에 DB 백업과 파일 목록을
@@ -59,29 +60,29 @@ WinSCP로 **동일 경로에 파일을 병합·덮어쓴 경우**에는 이동·
 ```bash
 cd /home/ubuntu
 upgrade_stage="$(mktemp -d /home/ubuntu/progcons-stage.XXXXXX)"
-previous_dir="/home/ubuntu/progcons-news-poc-before-$(date +%Y%m%d-%H%M%S)"
-unzip /home/ubuntu/progcons-news-poc.zip -d "$upgrade_stage"
-mv /home/ubuntu/progcons-news-poc "$previous_dir"
-mv "$upgrade_stage/progcons-news-poc" /home/ubuntu/progcons-news-poc
-cp -a "$previous_dir/.env" /home/ubuntu/progcons-news-poc/.env
+previous_dir="/home/ubuntu/progcons-news-before-$(date +%Y%m%d-%H%M%S)"
+unzip /home/ubuntu/progcons-news.zip -d "$upgrade_stage"
+mv /home/ubuntu/progcons-news "$previous_dir"
+mv "$upgrade_stage/progcons-news" /home/ubuntu/progcons-news
+cp -a "$previous_dir/.env" /home/ubuntu/progcons-news/.env
 if [[ -d "$previous_dir/data" ]]; then
-  mkdir -p /home/ubuntu/progcons-news-poc/data
-  cp -a "$previous_dir/data/." /home/ubuntu/progcons-news-poc/data/
+  mkdir -p /home/ubuntu/progcons-news/data
+  cp -a "$previous_dir/data/." /home/ubuntu/progcons-news/data/
 fi
 if [[ -d "$previous_dir/backups" ]]; then
-  mkdir -p /home/ubuntu/progcons-news-poc/backups
-  cp -a "$previous_dir/backups/." /home/ubuntu/progcons-news-poc/backups/
+  mkdir -p /home/ubuntu/progcons-news/backups
+  cp -a "$previous_dir/backups/." /home/ubuntu/progcons-news/backups/
 fi
 if [[ -d "$previous_dir/logs" ]]; then
-  log_archive="/home/ubuntu/progcons-news-poc/logs/archive/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+  log_archive="/home/ubuntu/progcons-news/logs/archive/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$log_archive"
   cp -a "$previous_dir/logs/." "$log_archive/"
 fi
-chmod 600 /home/ubuntu/progcons-news-poc/.env
+chmod 600 /home/ubuntu/progcons-news/.env
 ```
 
 직접 수정한 `config/sources.yaml`, `deploy/nginx/progcons.conf` 등이 있다면
-`diff -u "$previous_dir/config/sources.yaml" /home/ubuntu/progcons-news-poc/config/sources.yaml`
+`diff -u "$previous_dir/config/sources.yaml" /home/ubuntu/progcons-news/config/sources.yaml`
 등으로 비교하고 필요한 설정만 새 파일에 반영한다. 이전 `venv`는 이동된 폴더에
 보존하며 새 프로젝트에는 새 가상환경을 만든다. 이전 로그는 `logs/archive/pre-upgrade-*`
 아래에 보관하며 이전 `logs/*.pid`를 활성 PID 위치로 복사하지 않는다. 기존 `data`와
@@ -96,7 +97,7 @@ chmod 600 /home/ubuntu/progcons-news-poc/.env
 judge `research-comment-judgement-v2`, 지표 `division-severity-v4`로 설정한다.
 
 ```bash
-cd /home/ubuntu/progcons-news-poc
+cd /home/ubuntu/progcons-news
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install --no-cache-dir -e ".[ui,api,embedding,browser]"
@@ -145,7 +146,7 @@ curl -fsS http://127.0.0.1/api/ready
 전에는 수집·게시 작업을 재개하지 않는 편이 되돌리기 쉽다.
 
 ```bash
-cd /home/ubuntu/progcons-news-poc
+cd /home/ubuntu/progcons-news
 source venv/bin/activate
 python -m progcons.cli background stop api
 python -m progcons.cli background stop ui
@@ -189,7 +190,7 @@ UI 서버의 `PROGCONS_API_URL`은 `http://127.0.0.1:8000`이다.
 
 ### EC2 보안 그룹: 한 서버 테스트
 
-EC2 인스턴스의 **인바운드 규칙**을 다음처럼 설정한다. 현재 비공개 PoC에서는
+EC2 인스턴스의 **인바운드 규칙**을 다음처럼 설정한다. 현재 비공개 연구 환경에서는
 기존 시연 때와 같이 내 공인 IP(`/32`)로 제한한다. Nginx에서 TLS를 설정한
 경우에만 443을 연다.
 
@@ -280,7 +281,7 @@ Ubuntu 호스트의 프로젝트 루트에서 가상환경을 활성화한다. `
 `start` 뒤에 오는 옵션은 각 작업의 CLI로 그대로 전달된다.
 
 ```bash
-cd /home/ubuntu/progcons-news-poc
+cd /home/ubuntu/progcons-news
 source venv/bin/activate
 python -m progcons.cli db-info
 python -m progcons.cli background status all

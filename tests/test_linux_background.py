@@ -42,8 +42,10 @@ def test_linux_manager_jobs_start_once_and_stop_their_children(tmp_path, job):
         "    Path('stop-hook.args').write_text(' '.join(sys.argv[2:]))\n"
         "    sys.exit(0)\n"
         "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-        "Path('child.pid').write_text(str(child.pid))\n"
         "print(sys.argv[1], flush=True)\n"
+        # Publish readiness only after both the PID content and log are ready.
+        "Path('child.pid.tmp').write_text(str(child.pid))\n"
+        "Path('child.pid.tmp').replace('child.pid')\n"
         "time.sleep(60)\n", encoding="utf-8")
     environment = {**os.environ, "PROGCONS_PYTHON": sys.executable}
 

@@ -2,19 +2,21 @@ import importlib.util
 from pathlib import Path
 from zipfile import ZipFile
 
+import pytest
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_free_router_upgrade_preserves_secrets_data_and_rolls_back(tmp_path):
+@pytest.mark.parametrize("archive_root", ["progcons-news/", "progcons-news-poc/"])
+def test_free_router_upgrade_preserves_secrets_data_and_rolls_back(tmp_path, archive_root):
     spec = importlib.util.spec_from_file_location('free_llm_update', ROOT / 'scripts/apply_free_llm_update.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     archive = tmp_path / 'new.zip'
     with ZipFile(archive, 'w') as z:
         for name in module.FILES:
-            z.write(ROOT / name, 'progcons-news-poc/' + name)
+            z.write(ROOT / name, archive_root + name)
     target = tmp_path / 'existing'
     (target / 'src/progcons').mkdir(parents=True)
     (target / 'src/progcons/__init__.py').write_text('__version__ = "0.16.63"\n')

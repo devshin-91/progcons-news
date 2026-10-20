@@ -67,7 +67,7 @@ class UiConnectionSettings(BaseSettings):
 def show_missing_database_table() -> None:
     st.error("서비스 데이터를 준비하는 중입니다. 잠시 후 다시 접속해 주세요.")
 
-st.set_page_config(page_title="Prog/Cons News", page_icon="⚖️", layout="wide")
+st.set_page_config(page_title="Prog & Cons News", page_icon="⚖️", layout="wide")
 st.session_state.ui_theme = resolve_theme(st.query_params.get("theme", st.session_state.get("ui_theme", "light")))
 st.markdown(
     """
@@ -245,7 +245,7 @@ def render_navigation(home: dict) -> None:
             with columns[0]:
                 st.markdown('<span style="display:none" data-progcons-navigation="session"></span>'
                             f'<a class="app-brand" href="?menu=top&amp;theme={theme}" '
-                            'target="_self">⚖️ Prog / Cons News</a>', unsafe_allow_html=True)
+                            'target="_self">⚖️ Prog &amp; Cons News</a>', unsafe_allow_html=True)
             for column, (key, label) in zip(columns[1:-1], [("top", "주요 이슈")] +
                                             [(k, category_name(k)) for k in order]):
                 with column:
@@ -259,7 +259,7 @@ def render_navigation(home: dict) -> None:
                             f'title="{toggle_label}">{icon}</a>', unsafe_allow_html=True)
         return
     st.markdown('<nav class="app-nav" data-progcons-navigation="links" aria-label="주 메뉴"><div class="app-nav-inner">'
-                f'<a class="app-brand" href="?menu=top&amp;theme={theme}" target="_self">⚖️ Prog / Cons News</a>'
+                f'<a class="app-brand" href="?menu=top&amp;theme={theme}" target="_self">⚖️ Prog &amp; Cons News</a>'
                 f'<div class="app-menu">{"".join(links)}</div>'
                 f'<a class="theme-toggle" href="{escape(toggle_href, quote=True)}" target="_self" '
                 f'title="{toggle_label}" aria-label="{toggle_label}">{icon}</a>'

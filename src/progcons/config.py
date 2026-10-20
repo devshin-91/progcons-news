@@ -137,7 +137,7 @@ class Settings(BaseSettings):
     local_postgres_backup_retention_days: int = Field(default=3, ge=0, le=3_650)
     local_postgres_compose_file: Path = Path("compose.yaml")
     sources_file: Path = Path("config/sources.yaml")
-    # research restores the original private PoC pipeline; portfolio is synthetic.
+    # research restores the original private research pipeline; portfolio is synthetic.
     # licensed keeps the stricter public-data checks.
     rights_profile: Literal["research", "portfolio", "licensed"] = "portfolio"
     # Set only after auditing the existing database, including old articles,

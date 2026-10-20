@@ -2,7 +2,7 @@
 
 2026-10-18 React 전환 실측은 [별도 결과 문서](docs/performance/FRONTEND_AB_20261018.md)에 정리했습니다. 아래의 기존 Streamlit 내부 개선율과 합산하지 않습니다.
 
-# Prog/Cons 뉴스 관점 분석 PoC
+# Prog & Cons 뉴스 관점 분석
 
 **0.16.65 무료 LLM·Luna Batch·유료 비상 백업 통합판**
 
@@ -43,7 +43,7 @@
 
 한 이슈를 다룬 기사와 댓글은 여러 곳에 흩어져 있습니다. 이 프로젝트는 수집 입력을 이슈별로 묶고 양측의 관점을 비교합니다. 화면은 짧은 생성 요약·출처 링크·분석 결과를 보여주며 기사 본문과 댓글 원문은 제공하지 않습니다.
 
-- 기존 NAVER·Google News·Daum 후보 발견과 댓글 수집·분석 경로 유지 (비공개 PoC)
+- 기존 NAVER·Google News·Daum 후보 발견과 댓글 수집·분석 경로 유지 (비공개 연구 환경)
 - TF-IDF 기반 이슈 탐지, 선택적으로 SBERT와 HDBSCAN 사용
 - 관점 분석과 내부 검증, 화면에는 출처 링크만 표시
 - 분석 완료 이슈를 원자적으로 게시하고 날짜별 세로 브리핑 및 분야별 피드 표시
@@ -230,9 +230,9 @@ EC2·LAN 방화벽에서는 8000·8501을 외부에 열지 않고 80을 테스�
 OpenAI API를 호출하므로 설치 확인을 위해 실행할 필요는 없다.
 
 매번 폴더 이동과 가상환경 활성화를 반복하지 않으려면 Ubuntu Bash·Windows PowerShell의
-[`poc` 바로가기 설정](docs/TERMINAL_SHORTCUTS.md)을 사용하세요.
+[`news` 바로가기 설정](docs/TERMINAL_SHORTCUTS.md)을 사용하세요.
 
-공개 발표에는 `.env`에서 `RIGHTS_PROFILE=portfolio`를 선택해 가상 데이터를 표시할 수 있습니다. 비공개 PoC의 원문도 화면·API에는 재게시하지 않습니다. [권리 범위와 전환 절차](docs/PORTFOLIO_RIGHTS.md)
+공개 발표에는 `.env`에서 `RIGHTS_PROFILE=portfolio`를 선택해 가상 데이터를 표시할 수 있습니다. 비공개 연구 환경의 원문도 화면·API에는 재게시하지 않습니다. [권리 범위와 전환 절차](docs/PORTFOLIO_RIGHTS.md)
 
 ## 외부 공개를 검토할 때
 

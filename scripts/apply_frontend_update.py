@@ -25,16 +25,20 @@ def apply(archive,target,dry_run=False):
     target=Path(target)
     if target.is_symlink():raise ValueError('target must not be a symlink')
     target=target.resolve()
-    if not (target/'pyproject.toml').is_file() or not (target/'src/progcons/api.py').is_file():raise ValueError('not an existing Prog/Cons project')
+    if not (target/'pyproject.toml').is_file() or not (target/'src/progcons/api.py').is_file():raise ValueError('not an existing Prog & Cons project')
     if target.is_symlink():raise ValueError('target must be a normal project directory')
     with ZipFile(archive) as z:
+        prefixes=[prefix for prefix in ('progcons-news/','progcons-news-poc/')
+                  if prefix+'frontend/package.json' in z.namelist()]
+        if len(prefixes)!=1:raise ValueError('expected exactly one supported project root')
+        prefix=prefixes[0]
         chosen=[]
         for info in z.infolist():
             p=Path(info.filename)
             if p.is_absolute() or '..' in p.parts:raise ValueError('unsafe archive')
             if info.is_dir():continue
-            if not info.filename.startswith('progcons-news-poc/'):continue
-            name=info.filename[len('progcons-news-poc/'):]
+            if not info.filename.startswith(prefix):continue
+            name=info.filename[len(prefix):]
             if selected(name):
                 destination=target/name
                 if destination.is_symlink() or any(parent.is_symlink() for parent in destination.parents if parent!=target and parent.is_relative_to(target)):

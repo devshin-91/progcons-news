@@ -191,7 +191,7 @@ C:\Users\사용자\miniforge3\envs\progcons\python.exe
 -m progcons.cli backup-postgres --backend local --output-dir "D:/ProgCons/PostgresBackups"
 
 시작 위치:
-D:\Projects\progcons-news-poc
+D:\Projects\progcons-news
 ```
 
 Docker 방식으로 예약 백업한다면 인수의 `--backend local`을 `--backend docker`로 바꾼다.

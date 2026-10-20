@@ -78,7 +78,7 @@ from .scheduler import run_scheduler
 from .source_cache import prune_source_cache
 from .topics import discover_topics
 
-app = typer.Typer(no_args_is_help=True, help="Prog/Cons 뉴스 이슈 탐지 PoC")
+app = typer.Typer(no_args_is_help=True, help="Prog & Cons 뉴스 이슈 탐지")
 
 
 @app.command(

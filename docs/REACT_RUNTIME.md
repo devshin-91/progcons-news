@@ -7,7 +7,7 @@ React를 기존 80번 접속의 기본 화면으로 제공하는 선택적 운�
 `progcons-react-runtime-update.py`를 다운로드해 32GB WSL의 기존 venv/프로젝트 루트에서 실행한다.
 
 ```bash
-cd ~/progcons-news-poc
+cd ~/progcons-news
 source venv/bin/activate
 python /mnt/c/Users/ckstn/Downloads/progcons-react-runtime-update.py --target .
 python scripts/run_app.py start --mode react
@@ -22,7 +22,7 @@ python scripts/run_app.py start --mode react
 Docker 엔진이 실행 중인 상태에서 같은 checkout과 venv를 사용한다.
 
 ```bash
-cd ~/progcons-news-poc
+cd ~/progcons-news
 source venv/bin/activate
 python scripts/run_app.py start
 ```
@@ -65,7 +65,7 @@ Nginx는 임시 컨테이너에서 렌더링된 설정의 `nginx -t`를 먼저 �
 WSL health가 성공한 뒤 32GB Windows PowerShell에서 실행한다. `ListenAddress`는 현재 Wi-Fi/Ethernet 주소로 바꾼다. `Check`는 전송 규칙을 변경하지 않는다.
 
 ```powershell
-$helper='\\wsl.localhost\Ubuntu-24.04\home\ckstn\progcons-news-poc\deploy\scripts\wsl_runtime_lan.ps1'
+$helper='\\wsl.localhost\Ubuntu-24.04\home\ckstn\progcons-news\deploy\scripts\wsl_runtime_lan.ps1'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper -Action Check -ListenAddress 192.168.0.78
 ```
 

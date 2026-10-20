@@ -21,8 +21,8 @@ def updater():
     return module
 
 
-@pytest.fixture
-def package(tmp_path, updater):
+@pytest.fixture(params=["progcons-news/", "progcons-news-poc/"])
+def package(tmp_path, updater, request):
     archive = tmp_path / "update.zip"
     with ZipFile(archive, "w") as z:
         for name in updater.FILES:
@@ -33,7 +33,7 @@ def package(tmp_path, updater):
                 data = f'__version__ = "{updater.VERSION}"\n'.encode()
             elif name == 'pyproject.toml':
                 data = re.sub(rb'(?m)^version = "[^"\n]+"', b'version = "0.16.63"', data, count=1)
-            z.writestr("progcons-news-poc/" + name, data)
+            z.writestr(request.param + name, data)
     return archive
 
 

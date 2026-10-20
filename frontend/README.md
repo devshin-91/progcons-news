@@ -1,4 +1,4 @@
-# Prog/Cons React 0.3.0
+# Prog & Cons React 0.3.0
 
 Python 백엔드 0.16.65와 한 리포지터리에서 관리합니다. 실행과 배포는 독립적입니다. 기존 0.2.0에서 URL·캐시·trace 호환을 유지하고 전체 화면 A/B 모드와 실행 중 run label을 추가했습니다.
 

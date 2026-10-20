@@ -1746,7 +1746,7 @@ wheels = [
 ]
 
 [[package]]
-name = "progcons-news-poc"
+name = "progcons-news"
 version = "0.16.65"
 source = { editable = "." }
 dependencies = [

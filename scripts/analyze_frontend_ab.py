@@ -105,7 +105,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     (args.output/'results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     (args.output/'comparison.json').write_text(json.dumps(comparison,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    lines=['# Prog/Cons 프론트 통합 A/B 실측 결과', '',
+    lines=['# Prog & Cons 프론트 통합 A/B 실측 결과', '',
            '측정일: 2026-10-18 · 캠페인: `'+args.campaign+'`', '',
            '최적화된 Streamlit을 React 화면으로 교체한 이번 실험에서 홈 진입 평균 지연은 **65.1%**, 전체 상세 표시는 **82.4%**, 관계 그래프 전환은 **75.6%** 감소했다. '
            f'여섯 단계 여정의 누적 행동 지연은 평균 **{a["journey_action_sum"]["mean"]/1000:.2f}초 → {b["journey_action_sum"]["mean"]/1000:.2f}초**, **{extra_reductions["journey_action_sum_mean"]:.1f}% 감소**했다.', '',
@@ -169,7 +169,7 @@ def main():
     lines+=['', '## 재현', '',
             '`comparison.json`은 프로젝트의 기존 비교 게이트를 적용한 원본 결과이고, `results.json`에는 자원·요청·여정 집계 및 입력 파일 SHA-256이 포함되어 있다. '
             '제공된 두 입력 ZIP을 같은 디렉터리에 압축 해제하고 Windows ZIP의 역슬래시 경로를 정규화한 뒤 다음 명령으로 재분석할 수 있다.', '',
-            '```bash', 'python scripts/analyze_frontend_ab.py --data-root /path/to/extracted-data --project-root /path/to/progcons-news-poc --output /path/to/results', '```', '',
+            '```bash', 'python scripts/analyze_frontend_ab.py --data-root /path/to/extracted-data --project-root /path/to/progcons-news --output /path/to/results', '```', '',
             '분석 스크립트는 기존 프로젝트의 `scripts/frontend_ab_model.py` 비교기를 사용한다. 공개 보고서에는 원문 기사·댓글·운영자 설정·원본 trace 로그를 포함하지 않았다.', '']
     (args.output/'progcons-frontend-ab-results-20261018.md').write_text('\n'.join(lines),encoding='utf-8')
     print(json.dumps({'eligible':True,'extra_reduction_percent':extra_reductions,'output':str(args.output)},ensure_ascii=False))

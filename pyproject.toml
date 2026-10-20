@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "progcons-news-poc"
+name = "progcons-news"
 version = "0.16.65"
-description = "Evidence-grounded progressive/conservative issue and comment analysis PoC"
+description = "Evidence-grounded progressive/conservative issue and comment analysis"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
