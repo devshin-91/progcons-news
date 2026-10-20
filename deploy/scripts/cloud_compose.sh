@@ -12,4 +12,5 @@ exec sudo docker compose \
   -p progcons-cloud \
   -f "$project_root/compose.yaml" \
   -f "$project_root/compose.runtime-react.yaml" \
-  -f "$project_root/compose.cloud.yaml" "$@"
+  -f "$project_root/compose.cloud.yaml" \
+ -f "$project_root/compose.cloud-tls.yaml" "$@"

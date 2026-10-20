@@ -1,0 +1,19 @@
+services:
+  nginx:
+    environment:
+      PROGCONS_PUBLIC_IP: "161.33.221.57"
+    ports:
+      - "443:443"
+    volumes:
+      - type: bind
+        source: /etc/letsencrypt/live
+        target: /etc/letsencrypt/live
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/letsencrypt/archive
+        target: /etc/letsencrypt/archive
+        read_only: true
+        bind:
+          create_host_path: false
