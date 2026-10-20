@@ -117,6 +117,7 @@ def test_topic_limits_have_operational_defaults():
 
 
 def test_relative_project_paths_do_not_follow_current_working_directory(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.chdir(tmp_path)
 
     settings = Settings(_env_file=None)
