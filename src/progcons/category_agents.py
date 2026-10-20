@@ -176,8 +176,13 @@ def _json(value):
 
 def search_issues(settings, window, categories, *, manager=False, hints=None, gpt=None):
     result = {"issues": [], "unverified": [], "errors": []}
-    if (settings.llm_routing_mode == "free_first_batch"
-            or not settings.agent_web_search_enabled or not settings.openai_api_key):
+    if settings.llm_routing_mode == "free_first_batch":
+        result.update(
+            status="skipped",
+            reason="free_first_batch: 유료 웹 탐색을 생략하고 config 검색어를 사용합니다.",
+        )
+        return result
+    if not settings.agent_web_search_enabled or not settings.openai_api_key:
         result["errors"].append("웹 탐색 비활성화 또는 OPENAI_API_KEY 미설정: config 검색어를 사용합니다.")
         return result
     if manager and len(categories) > 1:
