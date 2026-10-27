@@ -31,7 +31,8 @@ def pipeline_snapshot(settings, factory):
     for cycle in report['cycles']:
         cycle['timing'] = cycle_timing(settings, cycle)
     path = Path(settings.llm_state_file).resolve()
-    from .fresh_policy import read as read_fresh, summary as fresh_summary
+    from .fresh_policy import read as read_fresh
+    from .fresh_policy import summary as fresh_summary
     report['llm']['fresh_canary'] = fresh_summary(read_fresh(settings))
     if not path.is_file():
         report['llm']['state'] = 'not_created'

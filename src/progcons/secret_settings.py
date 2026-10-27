@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import re
 import stat
 import uuid
+from pathlib import Path
 
 CREDENTIAL = 'progcons-secrets'
 MAX_BYTES = 128 * 1024
@@ -60,7 +60,7 @@ def native_keyring():
         import keyring
         backend=keyring.get_keyring()
         name=type(backend).__module__+'.'+type(backend).__name__
-    except Exception:
+    except Exception:  # noqa: BLE001 - native backend discovery errors must not expose secret input
         raise SecretStoreError('keyring_backend_unavailable') from None
     if name not in NATIVE_BACKENDS:
         raise SecretStoreError('keyring_native_backend_required')
@@ -73,7 +73,8 @@ def keyring_read(profile,*,require_database=True):
         backend=native_keyring()
         raw=backend.get_password('progcons.'+profile,'manifest')
     except SecretStoreError:raise
-    except Exception:raise SecretStoreError('keyring_locked_or_unavailable') from None
+    except Exception:  # noqa: BLE001 - backend-specific errors must be sanitized
+        raise SecretStoreError('keyring_locked_or_unavailable') from None
     if raw is None:raise SecretStoreError('keyring_profile_missing')
     try:
         manifest=json.loads(raw);generation=manifest['generation']
@@ -85,9 +86,10 @@ def keyring_read(profile,*,require_database=True):
         values={name:None for name in manifest['null_fields']}
         for name in manifest['fields']:
             value=backend.get_password('progcons.'+profile+'.'+generation+'.'+name,'secret')
-            if not isinstance(value,str):raise ValueError()
+            if not isinstance(value,str):raise TypeError()
             values[name]=value
-    except Exception:raise SecretStoreError('keyring_payload_unavailable') from None
+    except Exception:  # noqa: BLE001 - malformed manifests and backend errors must be sanitized
+        raise SecretStoreError('keyring_payload_unavailable') from None
     return decode(encode(profile,values),profile,require_database=require_database)
 
 
@@ -111,7 +113,8 @@ def keyring_write(profile,values):
         backend.set_password('progcons.'+profile,'manifest',raw)
         if backend.get_password('progcons.'+profile,'manifest')!=raw:raise SecretStoreError('keyring_write_verification_failed')
     except SecretStoreError:raise
-    except Exception:raise SecretStoreError('keyring_write_failed') from None
+    except Exception:  # noqa: BLE001 - backend-specific write errors must be sanitized
+        raise SecretStoreError('keyring_write_failed') from None
 
 
 def credential_read(profile):
@@ -187,7 +190,8 @@ def managed_dotenv(path):
         payload=json.loads((Path(directory)/CREDENTIAL).read_text())
         saved=payload.get('compat',{}).get(path.name,{})
         return {**ordinary,**saved}
-    except Exception:raise SecretStoreError('maintenance_credential_unavailable') from None
+    except (OSError, ValueError, TypeError, AttributeError):
+        raise SecretStoreError('maintenance_credential_unavailable') from None
 
 
 def managed_api_dotenv(path):
@@ -197,7 +201,8 @@ def managed_api_dotenv(path):
         try:
             payload=json.loads((Path(os.environ['CREDENTIALS_DIRECTORY'])/CREDENTIAL).read_text())
             result.update(payload.get('compat_api',{}).get(Path(path).name,{}))
-        except Exception:raise SecretStoreError('api_identity_credential_unavailable') from None
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            raise SecretStoreError('api_identity_credential_unavailable') from None
     return result
 
 

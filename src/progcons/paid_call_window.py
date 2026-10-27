@@ -1,8 +1,8 @@
 """Separate the worker's soft start budget from a paid request's hard window."""
 from __future__ import annotations
 
-import time
 import signal
+import time
 
 MARGIN_SECONDS = 2.0
 

@@ -104,7 +104,8 @@ def change(settings, *, mode, free_enabled=False, paid_fallbacks=(), cycle_limit
             db.execute('INSERT OR REPLACE INTO routing_state VALUES (?,?)', (KEY,json.dumps(value)))
             db.execute('INSERT INTO llm_events(request_key,kind,at,details) VALUES (?,?,?,?)',
                        (None,'model_routing_policy_changed',time.time(),json.dumps(value)))
-        from .paid_budget_policy import KEY as DAILY_KEY, unlimited
+        from .paid_budget_policy import KEY as DAILY_KEY
+        from .paid_budget_policy import unlimited
         daily_changed = not unlimited(db)
         if daily_changed:
             db.execute('INSERT OR REPLACE INTO routing_state VALUES (?,?)',
@@ -173,9 +174,12 @@ def main():
     parser.add_argument('--issue-limit',type=int)
     parser.add_argument('--apply',action='store_true')
     args = parser.parse_args()
-    options = dict(free_enabled=args.free_enabled,
-        paid_fallbacks=[p for p,enabled in (('anthropic',args.claude),('gemini_paid',args.gemini)) if enabled],
-        cycle_limit=args.cycle_limit,issue_limit=args.issue_limit)
+    options = {
+        'free_enabled': args.free_enabled,
+        'paid_fallbacks': [p for p, enabled in (('anthropic', args.claude), ('gemini_paid', args.gemini)) if enabled],
+        'cycle_limit': args.cycle_limit,
+        'issue_limit': args.issue_limit,
+    }
     if args.mode is None and (args.apply or args.free_enabled or args.claude or args.gemini
                              or args.cycle_limit is not None or args.issue_limit is not None):
         parser.error('policy options require --mode')

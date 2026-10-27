@@ -6,6 +6,10 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
+from test_collection_resume_v22 import NOW, request
+from test_collection_resume_v22 import env as recovery_env
+
 from progcons.category_agents import MANAGER_MUTEX, manager_dashboard, run_manager_cycle
 from progcons.collection_resume import (
     enqueue_collection_resume,
@@ -14,9 +18,6 @@ from progcons.collection_resume import (
 from progcons.control_requests import directory, save
 from progcons.db import session_scope
 from progcons.models import AnalysisJob, ManagerCycle
-from sqlalchemy import select
-from test_collection_resume_v22 import NOW, request
-from test_collection_resume_v22 import env as recovery_env
 
 env = recovery_env
 
@@ -140,8 +141,9 @@ def test_orphan_after_original_grace_is_not_reopened(env, monkeypatch):
 
 
 def test_orphan_with_completed_response_or_queued_job_keeps_frozen_inputs(env, monkeypatch):
-    from progcons.models import FeedRelease
     from test_collection_resume_v22 import add_topic
+
+    from progcons.models import FeedRelease
     root, settings, factory, window = env
     orphan(factory)
     with session_scope(factory) as db:

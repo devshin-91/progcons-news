@@ -1,19 +1,17 @@
-from routing_test_support import historical_batch, fallbacks
-from routing_test_support import fallbacks
 import json
 import time
 from types import SimpleNamespace
 
 import httpx
 import pytest
-from openai import InternalServerError
 from pydantic import BaseModel
+from routing_test_support import fallbacks, historical_batch
 
 from progcons.config import Settings
 from progcons.gpt_client import OpenAIResponsesGPT
 from progcons.llm_batch import LunaBatchWorker
 from progcons.llm_state import RouterState
-from progcons.paid_llm_backup import PaidBackupWorker, outage_active, unavailable
+from progcons.paid_llm_backup import PaidBackupWorker, unavailable
 
 
 class Answer(BaseModel):

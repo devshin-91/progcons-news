@@ -1,4 +1,5 @@
-from routing_test_support import historical_batch, fallbacks
+from routing_test_support import fallbacks, historical_batch
+
 """No live APIs: restart, concurrency, terminal evidence and scoped recovery."""
 import importlib.util
 import json
@@ -11,14 +12,15 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from test_free_llm_router import Answer, FakeBatchClient, options, response
+from test_free_llm_router import settings as settings_fixture
+
 from progcons.free_llm_router import FreeFirstRouter
 from progcons.gpt_client import StructuredResponseError
 from progcons.llm_batch import LunaBatchWorker
 from progcons.llm_state import BatchPending, RouterState, digest, request_context
 from progcons.paid_llm_backup import PaidBackupWorker
 from progcons.request_recovery import fork_failed
-from test_free_llm_router import Answer, FakeBatchClient, options, response
-from test_free_llm_router import settings as settings_fixture
 
 settings = settings_fixture
 
@@ -448,6 +450,7 @@ def test_scoped_failed_request_replay_consumes_one_recovery_child(settings, monk
 def test_recovery_reapply_after_completion_preserves_ready_job(settings, tmp_path):
     module = load_script('recover_selected_failures')
     from batchcheck.common import Report
+
     from progcons.db import session_scope
     from progcons.models import AnalysisJob
     factory, ids = application_jobs(settings, tmp_path)
@@ -509,14 +512,15 @@ def test_batch_queue_budget_starts_when_free_exhaustion_enqueues(settings):
 
 
 def test_real_publication_pipeline_resumes_all_stages_without_rebilling(tmp_path, monkeypatch):
+    from sqlalchemy import select
+    from test_batch_fanout import BatchServer, environment, harvest
+
     from progcons.comment_schemas import CommentImportItem
     from progcons.comments import import_comments
     from progcons.db import session_scope
     from progcons.llm_batch import resume_waiting_releases
     from progcons.models import AnalysisJob, FeedRelease, TopicPublication
     from progcons.publishing import enqueue_latest_release, run_release_jobs
-    from sqlalchemy import select
-    from test_batch_fanout import BatchServer, environment, harvest
     # Reuse realistic source fixtures; allow either sequential or fanout base runtimes.
     fixture = environment.__wrapped__(tmp_path, monkeypatch)
     config, factory, _, ids = fixture

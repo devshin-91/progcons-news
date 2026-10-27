@@ -1,4 +1,3 @@
-from routing_test_support import experiment
 import json
 import time
 from datetime import UTC, datetime, timedelta
@@ -7,6 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from pydantic import BaseModel
+from routing_test_support import experiment
 
 from progcons import free_discovery
 from progcons.category_agents import CycleWindow, manager_dashboard, search_issues

@@ -7,11 +7,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from typer.testing import CliRunner
+
 from progcons import control_requests as requests
 from progcons import pipeline_control as control
 from progcons.config import Settings
 from progcons.control_cli import app
-from typer.testing import CliRunner
 
 NOW = datetime(2026, 10, 23, 0, tzinfo=UTC)  # 09:00 KST
 

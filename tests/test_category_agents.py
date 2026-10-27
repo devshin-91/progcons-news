@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from progcons.admin import admin_router
 from progcons.briefing import build_editions, slot_for
 from progcons.category_agents import (
@@ -25,7 +27,6 @@ from progcons.db import build_session_factory, session_scope
 from progcons.eligibility import publication_exclusion_reason
 from progcons.models import Article, CategoryAgentRun, ManagerCycle, Topic
 from progcons.topics import discover_topics
-from sqlalchemy import select
 
 TZ = ZoneInfo("Asia/Seoul")
 

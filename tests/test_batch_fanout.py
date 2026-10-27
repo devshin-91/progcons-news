@@ -1,4 +1,3 @@
-from routing_test_support import experiment
 import json
 import re
 import time
@@ -7,6 +6,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from routing_test_support import experiment
 from sqlalchemy import select
 from test_opinion_service import FakeOpinionGPT
 

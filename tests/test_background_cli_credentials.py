@@ -1,10 +1,10 @@
 """Legacy background CLI syntax reconnects to credentials without loading secrets."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -119,7 +119,8 @@ def test_real_python_cli_and_shell_reach_the_credential_runner(migrated, tmp_pat
                TEST_RECEIPT=str(receipt), TEST_EXIT_CODE=str(exit_code),
                PATH=str(fake_bin) + os.pathsep + env['PATH'])
     result = subprocess.run([sys.executable, '-m', 'progcons.cli', 'background', 'logs',
-        'schedule', '--no-follow'], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=20)
+        'schedule', '--no-follow'], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=20,
+        check=False)
     assert result.returncode == exit_code, result.stdout + result.stderr
     args = json.loads(receipt.read_text())
     assert args[args.index('progcons.cli') + 1:] == ['background','logs','schedule','--no-follow']

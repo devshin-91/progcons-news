@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import select
+
 from progcons.category_agents import (
     CATEGORIES,
     CycleWindow,
@@ -35,7 +37,6 @@ from progcons.models import (
 )
 from progcons.runtime_logs import RuntimeLog
 from progcons.scheduler import maintenance_changed
-from sqlalchemy import select
 
 NOW = datetime(2026,10,23,19,7,tzinfo=ZoneInfo('Asia/Seoul'))
 

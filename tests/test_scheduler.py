@@ -3,8 +3,9 @@ from datetime import datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-import progcons.scheduler as scheduler_module
 from apscheduler.events import EVENT_JOB_EXECUTED, EVENT_JOB_SUBMITTED
+
+import progcons.scheduler as scheduler_module
 from progcons.config import Settings
 from progcons.db import build_session_factory
 from progcons.scheduler import run_scheduler

@@ -486,9 +486,8 @@ class FreeFirstRouter:
             self.state.event('paid_route_queued', key=key, provider='openai_direct',
                              model='gpt-6-luna', reason='luna_primary_direct')
             raise BatchPending(key)
-        if allow_batch:
-            if enabled(self.settings):
-                deadline = prepare(self, key, deadline)
+        if allow_batch and enabled(self.settings):
+            deadline = prepare(self, key, deadline)
         if allow_batch and deadline - time.monotonic() <= MINIMUM_WINDOW_SECONDS:
             defer(self.state, key)
         self.state.event('free_started', key=key, schema=schema.__name__)

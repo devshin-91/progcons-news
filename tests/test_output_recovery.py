@@ -12,7 +12,7 @@ from test_free_llm_router import settings as settings_fixture
 
 from progcons.free_llm_router import FreeFirstRouter
 from progcons.gpt_client import OpenAIResponsesGPT, StructuredResponseError
-from progcons.llm_state import BatchFailed, BatchPending, RouterState, digest
+from progcons.llm_state import BatchPending, RouterState, digest
 from progcons.output_recovery import alternate_key, output_limit_response
 from progcons.paid_llm_backup import PaidBackupWorker, outage_active
 

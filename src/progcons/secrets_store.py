@@ -6,7 +6,14 @@ import getpass
 import json
 import sys
 
-from .secret_settings import FIELDS, SecretStoreError, keyring_read, keyring_write, native_keyring, validate_profile
+from .secret_settings import (
+    FIELDS,
+    SecretStoreError,
+    keyring_read,
+    keyring_write,
+    native_keyring,
+    validate_profile,
+)
 
 
 def main():

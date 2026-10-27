@@ -1,4 +1,5 @@
-from routing_test_support import historical_batch, fallbacks
+from routing_test_support import historical_batch
+
 """Existing remote work may be watched/harvested, never resubmitted or published."""
 import json
 import sys
@@ -23,6 +24,7 @@ from progcons.llm_state import BatchPending, RouterState
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deploy/diagnostics"))
 from batchcheck import resume, watch
 from batchcheck.common import Report
+
 
 @pytest.fixture
 def environment(tmp_path, monkeypatch):

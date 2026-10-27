@@ -7,13 +7,14 @@ import os
 import sqlite3
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 
-from .fresh_policy import KEY as FRESH_KEY, expired, read, summary
+from .fresh_policy import KEY as FRESH_KEY
+from .fresh_policy import expired, read, summary
 from .fresh_run import alive, launch
 from .llm_state import RouterState, digest
 
@@ -197,8 +198,8 @@ def main():
     group.add_argument('--apply',action='store_true')
     group.add_argument('--status',action='store_true')
     args=parser.parse_args()
-    from .pipeline_control import bootstrap
     from .db import build_session_factory
+    from .pipeline_control import bootstrap
     root,settings=bootstrap(args.root)
     if args.status:
         print(json.dumps(status(settings),ensure_ascii=False,indent=2));return
@@ -224,6 +225,6 @@ if __name__=='__main__':
     os.umask(0o077)
     try:
         main()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - CLI boundary reports failure with a nonzero exit
         print('V49 HANDOFF FAILED: '+(str(exc) if isinstance(exc,ValueError) else type(exc).__name__),flush=True)
         raise SystemExit(1) from None

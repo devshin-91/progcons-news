@@ -1,10 +1,7 @@
 import json
-from datetime import UTC, datetime
 
 from progcons.analysis_schemas import CommentBatchAnalysisOutput
-from progcons.db import session_scope
 from progcons.gpt_client import OpenAIResponsesGPT
-from progcons.models import Article, Topic, TopicArticle
 
 
 def options(ids=(12001,12002)):

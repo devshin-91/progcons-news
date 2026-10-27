@@ -1,5 +1,5 @@
-from routing_test_support import historical_batch, fallbacks
-from routing_test_support import experiment
+from routing_test_support import experiment, fallbacks, historical_batch
+
 """Real durable queues + fake providers: deadlines, priority, preservation and admission."""
 import importlib.util
 import json
@@ -10,6 +10,9 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from sqlalchemy import select
+from test_free_llm_router import Answer, FakeBatchClient, options, response
+
 from progcons.analysis_admission import admission_reason, article_evidence, category_cap
 from progcons.config import Settings
 from progcons.db import build_session_factory, session_scope
@@ -38,8 +41,6 @@ from progcons.publishing import (
     enqueue_latest_release,
     run_release_jobs,
 )
-from sqlalchemy import select
-from test_free_llm_router import Answer, FakeBatchClient, options, response
 
 
 @pytest.fixture
@@ -341,6 +342,7 @@ def test_idle_control_poll_is_quiet_but_errors_and_real_cycles_remain_visible(se
         EVENT_JOB_EXECUTED,
         EVENT_JOB_SUBMITTED,
     )
+
     from progcons.scheduler import run_scheduler
     settings,_,_=setup
     class Scheduler:

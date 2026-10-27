@@ -1,5 +1,3 @@
-from routing_test_support import historical_batch, fallbacks
-from routing_test_support import experiment
 import json
 import time
 from types import SimpleNamespace
@@ -7,6 +5,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from pydantic import BaseModel
+from routing_test_support import experiment, historical_batch
 
 from progcons.config import Settings
 from progcons.free_llm_router import (
@@ -17,7 +16,7 @@ from progcons.free_llm_router import (
 )
 from progcons.gpt_client import OpenAIResponsesGPT, StructuredResponseError
 from progcons.llm_batch import LunaBatchWorker
-from progcons.llm_state import BatchFailed, BatchPending, RouterState, digest
+from progcons.llm_state import BatchPending, RouterState, digest
 
 
 class Answer(BaseModel):

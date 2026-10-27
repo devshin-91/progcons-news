@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import select
+
 from progcons.analysis_schemas import EditionBriefing
 from progcons.briefing import edition_fingerprint
 from progcons.category_agents import CycleWindow, MainSelection, _main_snapshot
@@ -26,7 +28,6 @@ from progcons.models import (
     ManagerCycle,
 )
 from progcons.reader_briefing_service import generate_day_overviews
-from sqlalchemy import select
 
 TZ = ZoneInfo('Asia/Seoul')
 NOW = datetime(2026, 10, 22, 21, 30, tzinfo=TZ)
@@ -314,12 +315,13 @@ def test_older_main_result_cannot_overwrite_a_newer_manager_owner(env):
 
 def test_new_ready_publication_supersedes_an_old_main_input(env):
     settings, factory, _ = env
+    from test_publishing import _seed_topics
+
     from progcons.models import (
         MainEditionSnapshot,
         TopicAnalysisArtifact,
         TopicPublication,
     )
-    from test_publishing import _seed_topics
     _seed_topics(factory)
     _, timing = queue_main(env)
     with session_scope(factory) as session:

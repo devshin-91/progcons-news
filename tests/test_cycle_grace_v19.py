@@ -6,9 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
+
 from progcons.config import Settings
 from progcons.cycle_timing import cycle_policy, cycle_timing, manager_budget
-from pydantic import ValidationError
 
 START = datetime(2026, 10, 22, 12, tzinfo=UTC)  # 21:00 KST
 
@@ -127,9 +128,10 @@ def test_apply_configures_grace_before_recovery_and_restart(tmp_path):
 
 @pytest.mark.process_integration
 def test_real_manager_does_not_kill_workers_at_three_hour_target(tmp_path, monkeypatch):
+    from test_category_agents import _slow_or_failed_worker
+
     import progcons.category_agents as agents
     from progcons.db import build_session_factory
-    from test_category_agents import _slow_or_failed_worker
 
     source = tmp_path / 'sources.yaml'
     source.write_text('sources: []\n')

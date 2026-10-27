@@ -1,12 +1,11 @@
 import json
-import sqlite3
 import time
 from unittest.mock import Mock
 
 import httpx
 import pytest
-
 from routing_comment_fixtures import options, response
+
 from progcons import model_routing_policy as policy
 from progcons.analysis_schemas import CommentBatchAnalysisOutput
 from progcons.config import Settings
@@ -30,7 +29,7 @@ def env(tmp_path, monkeypatch):
 
 
 def route(env, monkeypatch, *, catalog=None, reply=None):
-    settings,state = env
+    settings,_state = env
     router = FreeFirstRouter(settings)
     seen = []
     def models(provider):
@@ -46,7 +45,7 @@ def run_request(router):
 
 
 def paid(env, monkeypatch, *, fail=None):
-    settings,state = env
+    settings,_state = env
     worker = PaidBackupWorker(settings)
     calls = []
     monkeypatch.setattr(worker,'_preflight',lambda *a:None)
@@ -161,7 +160,7 @@ def test_legacy_backup_flag_does_not_disable_primary_luna(env,monkeypatch):
 
 
 def test_disabled_providers_are_not_configured_merely_because_keys_exist(env):
-    settings,state = env;settings.openai_api_key = ''
+    settings,_state = env;settings.openai_api_key = ''
     assert not configured(settings)
     policy.change(settings,mode='operations',paid_fallbacks=['gemini_paid'],apply=True)
     assert configured(settings)
@@ -193,7 +192,7 @@ def test_excluded_luna_is_visible_without_erasing_exclusion(env,monkeypatch):
 
 
 def test_status_is_read_only_and_contains_no_credentials(env):
-    settings,state = env
+    settings,_state = env
     before = settings.llm_state_file.read_bytes()
     result = json.dumps(policy.status(settings))
     assert settings.llm_state_file.read_bytes() == before
@@ -216,7 +215,7 @@ def test_upgrade_v48_installs_operations_without_free_and_preserves_fallbacks(en
 
 
 def test_reinstall_preserves_explicit_experiment_and_unlimited_policy(env):
-    settings,state = env
+    settings,_state = env
     policy.change(settings,mode='experiment',free_enabled=True,paid_fallbacks=['gemini_paid'],apply=True)
     assert policy.migrate(settings,apply=True)['status'] == 'unchanged'
     assert policy.current(settings)['free_enabled'] is True
@@ -224,7 +223,7 @@ def test_reinstall_preserves_explicit_experiment_and_unlimited_policy(env):
 
 def test_operational_discovery_skips_even_candidate_collection(env,monkeypatch):
     from progcons import free_discovery
-    settings,state = env
+    settings,_state = env
     monkeypatch.setattr(free_discovery,'collect_candidates',lambda *a,**k:pytest.fail('unexpected collection'))
     monkeypatch.setattr(free_discovery,'FreeFirstRouter',lambda *a,**k:pytest.fail('unexpected free router'))
     result = free_discovery.discover_free(settings,None,['sports'])
@@ -243,8 +242,8 @@ def test_malformed_policy_is_not_silently_replaced(env,value):
 
 
 def test_usage_records_and_summaries_distinguish_modes(env):
-    from progcons.usage_audit import write_usage,summarize_usage
-    settings,state = env
+    from progcons.usage_audit import summarize_usage, write_usage
+    settings,_state = env
     for mode,free in [('operations',False),('experiment',True)]:
         policy.change(settings,mode=mode,free_enabled=free,apply=True)
         write_usage(settings,{'api_called':True,'call_id':mode,'model':'test','usage':{'input':10,'output':2}},success=True)
@@ -291,11 +290,13 @@ def test_primary_transport_sends_luna_to_official_endpoint(env,monkeypatch):
 
 
 def test_public_cli_rejects_operations_free_before_bootstrap():
-    import os,subprocess,sys
+    import os
+    import subprocess
+    import sys
     from pathlib import Path
     env = os.environ.copy()
     env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src') + os.pathsep + env.get('PYTHONPATH', '')
     result = subprocess.run([sys.executable,'-m','progcons.model_routing_policy',
         '--root','/nonexistent','--mode','operations','--free','--apply'],
-        text=True,capture_output=True,env=env)
+        text=True,capture_output=True,env=env,check=False)
     assert result.returncode == 2 and '--free requires --mode experiment' in result.stderr

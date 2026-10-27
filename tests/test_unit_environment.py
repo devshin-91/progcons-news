@@ -11,9 +11,11 @@ from progcons.secret_settings import SecretStoreError
 
 
 def test_live_http_transport_fails_immediately_without_dns_or_retries():
-    with httpx.Client() as client:
-        with pytest.raises(pytest.fail.Exception, match='Unmocked HTTP transport'):
-            client.get('https://external.invalid/never-send')
+    with (
+        httpx.Client() as client,
+        pytest.raises(pytest.fail.Exception, match='Unmocked HTTP transport'),
+    ):
+        client.get('https://external.invalid/never-send')
 
 
 def test_mock_transport_accepts_provider_urls_without_network():

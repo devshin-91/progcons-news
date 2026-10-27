@@ -408,4 +408,5 @@ def load_sources(path: Path) -> list[SourceConfig]:
 
 # progcons-secret-source-v52
 from .secret_settings import configure as _configure_secret_sources_v52
+
 _configure_secret_sources_v52(Settings)

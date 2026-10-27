@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deploy/diagnostics
 from batchcheck import resume
 from batchcheck.common import Report
 
+
 @pytest.fixture
 def environment(tmp_path, monkeypatch):
     from routing_test_support import experiment

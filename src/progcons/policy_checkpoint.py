@@ -9,6 +9,7 @@ from pathlib import Path
 @contextmanager
 def stopped_owners(root, settings, *, allow_waiting_nonce=None):
     import fcntl
+
     from .db import advisory_lock, build_session_factory
     from .fresh_policy import read
     from .fresh_run import alive

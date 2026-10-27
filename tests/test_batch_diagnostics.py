@@ -1,4 +1,5 @@
 from routing_test_support import historical_batch
+
 """Operator tool checks must never submit or mutate production work by accident."""
 import importlib.util
 import json
@@ -426,9 +427,10 @@ def test_harvest_only_remote_failure_does_not_touch_request(settings, tmp_path, 
 
 
 def seed_historical_smoke(settings, client, root, *, remote_id=None):
+    from batchcheck.common import write_json
+
     from progcons.llm_batch import LunaBatchWorker
     from progcons.llm_state import digest
-    from batchcheck.common import write_json
     isolated, directory = probes.isolated_settings(settings, root, 'smoke-v1')
     state = RouterState(isolated)
     options = probes.probe_options()

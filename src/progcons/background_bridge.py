@@ -28,8 +28,9 @@ def credential_command(root, action, job, args):
         from .secret_settings import SecretStoreError, selectors
     except ImportError:
         return None  # Checkouts before the optional credential migration.
-    from dotenv import dotenv_values
     from types import SimpleNamespace
+
+    from dotenv import dotenv_values
     root = Path(root).resolve()
     # Read selector references only; no Settings construction or secret export.
     public = {}
