@@ -6,10 +6,14 @@ import contextlib
 import datetime as dt
 import fcntl
 import hashlib
+import http.client
+import ipaddress
 import json
 import os
 import re
 import signal
+import socket
+import ssl
 import stat
 import subprocess
 import sys
@@ -19,6 +23,7 @@ import urllib.request
 import zipfile
 from importlib import metadata
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 SCHEMA = 1
 MAX_BYTES = 128 * 1024 * 1024
@@ -234,13 +239,39 @@ def load_config(path):
         require(Path(config[key]).is_absolute() and Path(config[key]).is_file(), 'Absolute tool path required')
     require(config['probes'] and any(p.get('kind') == 'ready' for p in config['probes']),
             'A database readiness probe is required')
-    require(re.fullmatch(r'https?://(?:127\.0\.0\.1|localhost)(?::[0-9]+)?/[^\s]*',
-                         config['frontend_url']), 'Frontend URL must be local')
+    validate_probe_url(config, config['frontend_url'])
     for probe in config['probes']:
-        require(re.fullmatch(r'https?://(?:127\.0\.0\.1|localhost)(?::[0-9]+)?/[^\s]*', probe['url']),
-                'Probes must use local HTTP(S), with no credentials')
+        validate_probe_url(config, probe['url'], probe.get('unix_socket'))
         require(probe['kind'] in {'ready', 'status', 'json', 'contains'}, 'Invalid probe kind')
     return config, root, state
+
+
+def validate_probe_url(config, url, unix_socket=None):
+    require(isinstance(url, str) and not re.search(r'[\s\x00-\x1f\x7f]', url), 'Invalid probe URL')
+    parsed = urlsplit(url)
+    require(parsed.username is None and parsed.password is None and not parsed.fragment
+            and parsed.path.startswith('/'), 'Probe URL must have a path and no credentials or fragment')
+    if unix_socket is not None:
+        require(parsed.scheme == 'http' and parsed.hostname == 'localhost' and parsed.port is None,
+                'Unix probe must use http://localhost/path')
+        path = Path(unix_socket)
+        require(path.is_absolute() and path.resolve() == path and path.is_socket(),
+                'Canonical local Unix socket required')
+    elif parsed.hostname in {'127.0.0.1', 'localhost'}:
+        require(parsed.scheme in {'http', 'https'}, 'Local HTTP(S) probe required')
+    else:
+        hostname = config.get('https_hostname')
+        require(isinstance(hostname, str), 'Invalid HTTPS hostname')
+        try:
+            valid_host = str(ipaddress.ip_address(hostname)) == hostname
+        except ValueError:
+            valid_host = bool(re.fullmatch(
+                r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+'
+                r'[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?', hostname))
+        require(valid_host, 'Invalid HTTPS hostname')
+        require(parsed.scheme == 'https' and parsed.hostname == hostname,
+                'HTTPS probe must match the configured hostname')
+    require(parsed.port is None or 1 <= parsed.port <= 65535, 'Invalid probe port')
 
 
 @contextlib.contextmanager
@@ -316,32 +347,67 @@ def maintenance(config):
             raise RuntimeError(f'Possible collector/scheduler/writer is running (PID {directory.name})')
 
 
-def probes(config, expected_frontend=None):
+def read_probe(config, url, unix_socket=None):
+    validate_probe_url(config, url, unix_socket)
+    parsed = urlsplit(url)
+    # Raw sockets avoid DNS and proxy routing for the Oracle TLS virtual host.
+    # TLS still verifies the system CA chain and the configured DNS hostname.
+    if unix_socket is not None or parsed.hostname not in {'127.0.0.1', 'localhost'}:
+        port = 80 if unix_socket is not None else parsed.port or 443
+        connection = http.client.HTTPConnection(parsed.hostname, port, timeout=5)
+        if unix_socket is not None:
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(5)
+            try:
+                sock.connect(unix_socket)
+            except OSError:
+                sock.close()
+                raise
+            connection.sock = sock
+        else:
+            context = ssl.create_default_context()
+            context.set_alpn_protocols(['http/1.1'])
+            sock = socket.create_connection(('127.0.0.1', parsed.port or 443), timeout=5)
+            try:
+                connection.sock = context.wrap_socket(sock, server_hostname=parsed.hostname)
+            except (OSError, ValueError):
+                sock.close()
+                raise
+        try:
+            target = parsed.path + ('?' + parsed.query if parsed.query else '')
+            connection.request('GET', target, headers={'Cache-Control': 'no-cache', 'Connection': 'close'})
+            response = connection.getresponse()
+            return response.status, response.read(2 * 1024 * 1024 + 1)
+        finally:
+            connection.close()
     # Proxy environment variables must not send local readiness requests off the host.
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    request = urllib.request.Request(url, headers={'Cache-Control': 'no-cache'})
+    with opener.open(request, timeout=5) as response:
+        return response.status, response.read(2 * 1024 * 1024 + 1)
+
+
+def probes(config, expected_frontend=None):
     for probe in config['probes']:
-        request = urllib.request.Request(probe['url'], headers={'Cache-Control': 'no-cache'})
-        with opener.open(request, timeout=5) as response:
-            data = response.read(2 * 1024 * 1024 + 1)
-            require(len(data) <= 2 * 1024 * 1024 and response.status == probe.get('status', 200),
-                    'Probe response/status differs')
-            if probe['kind'] == 'ready':
-                require(json.loads(data).get('status') == 'ready', 'API is not ready')
-            elif probe['kind'] == 'json':
-                value = json.loads(data)
-                for key, wanted in probe.get('equals', {}).items():
-                    require(value.get(key) == wanted, f'Probe JSON field differs: {key}')
-            elif probe['kind'] == 'contains':
-                require(probe['value'].encode() in data, 'Probe content differs')
+        status, data = read_probe(config, probe['url'], probe.get('unix_socket'))
+        require(len(data) <= 2 * 1024 * 1024 and status == probe.get('status', 200),
+                'Probe response/status differs')
+        if probe['kind'] == 'ready':
+            require(json.loads(data).get('status') == 'ready', 'API is not ready')
+        elif probe['kind'] == 'json':
+            value = json.loads(data)
+            for key, wanted in probe.get('equals', {}).items():
+                require(value.get(key) == wanted, f'Probe JSON field differs: {key}')
+        elif probe['kind'] == 'contains':
+            require(probe['value'].encode() in data, 'Probe content differs')
     if expected_frontend is not None:
         # Verify what Nginx serves, not merely the file written on disk.
-        request = urllib.request.Request(config['frontend_url'], headers={'Cache-Control': 'no-cache'})
-        with opener.open(request, timeout=5) as response:
-            require(response.status == 200 and sha(response.read(2 * 1024 * 1024 + 1)) == expected_frontend,
-                    'Nginx serves a different frontend entry')
+        status, data = read_probe(config, config['frontend_url'])
+        require(len(data) <= 2 * 1024 * 1024 and status == 200 and sha(data) == expected_frontend,
+                'Nginx serves a different frontend entry')
 
 
 def control(config, verb):
