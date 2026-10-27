@@ -25,7 +25,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     # Register only this trusted deployment host with the progcons-deploy label.
     # PR CI always runs on GitHub-hosted runners, never here.
-    runs-on: [self-hosted, Linux, progcons-deploy]
+    runs-on: [self-hosted, Linux, X64, progcons-oracle-deploy]
     environment: production
     timeout-minutes: 15
     steps:
