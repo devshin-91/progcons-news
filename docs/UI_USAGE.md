@@ -92,6 +92,8 @@ PROGCONS_UI_FORCE_API=true
 
 운영자 페이지는 API 직접 접속 시 `/admin`, Nginx 사용 시 `http://사이트IP/admin`이다. 사용자명은 `admin`, 암호는 `.env`의 `ADMIN_PASSWORD`다. [비밀번호 설정 명령과 API 재시작](CATEGORY_AGENTS_UPGRADE.md#운영자-비밀번호-설정)을 따른다. Streamlit의 DB 직접 연결과 별개로 운영자 페이지에는 API 서버가 필요하다. 실행 중 상태는 5초, 전체 보고서는 60초 자동 갱신하며 열린 보고서·스크롤 유지, 자동 갱신 해제·수동 갱신을 지원한다. 개별 보고서는 CLI의 `manager-report`·`agent-report`로도 읽는다. 세부 로그와 실행 명령은 [운영 조회 안내](MANAGER_AGENT_LOGS.md)를 참고한다.
 
+**Oracle 배포 예외:** 공개 Nginx의 관리자 경로는 차단한다. [관리자 비밀번호·SSH 터널·Batch 통합 절차](ORACLE_OPERATIONS.md)를 따른다. `ADMIN_PASSWORD_FILE`로 비공개 파일의 암호를 읽을 수도 있다. 원본 LLM 상태 DB를 API 계정에 공개하지 않고 워커가 정리한 상태만 대시보드에 공유한다.
+
 운영자 탭 복귀·네트워크 복구 시에는 바로 조회한다. 20초 조회 시간초과는 다음 자동 조회에서 재시도하며 기존 보고서를 유지한다. 코드 교체·API 재시작 뒤에는 운영자 페이지를 한 번 새로고침해 새 스크립트를 받는다.
 
 Nginx·다른 서버 연결과 재시작은 [API 가이드](API_USAGE.md), [배포 구성](DEPLOYMENT_TOPOLOGIES.md), [백그라운드 API·UI](BACKGROUND_JOBS.md#api와-ui-실행)를 따른다.

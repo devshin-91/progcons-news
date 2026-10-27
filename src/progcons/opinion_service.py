@@ -21,6 +21,7 @@ from .analysis_schemas import (
     TopicOpinionBundle,
 )
 from .analysis_service import ArticleAnalysisWorkflow, EvidenceValidationError
+from .batch_stages import defer_stage, stage_budget_exhausted
 from .briefing import make_list_brief
 from .config import ONGOING_ISSUE_CATEGORIES, Settings
 from .db import session_scope
@@ -40,6 +41,7 @@ from .evidence import (
     topic_framing_evidence_ids,
 )
 from .gpt_client import StructuredGPT, StructuredResponseError
+from .llm_state import BatchPending
 from .models import (
     Article,
     ArticleFramingRecord,
@@ -195,11 +197,18 @@ class OpinionAnalysisWorkflow:
         key = reuse_key(stage, self.settings, self.gpt, model,
                         self.settings.opinion_prompt_version, system_prompt, payload, schema)
         saved = None if force else load_reuse(self.factory, key, stage=stage)
-        output = (schema.model_validate(saved) if saved is not None else self.gpt.parse(
+        from .usage_audit import ContextualGPT
+        article_id = (payload.get('article') or {}).get('id')
+        gpt = ContextualGPT(self.gpt, article_id=article_id, workflow=stage) if article_id else self.gpt
+        output = (schema.model_validate(saved) if saved is not None else gpt.parse(
             model=model, system_prompt=system_prompt, user_input=_json(payload), schema=schema))
         return output, key
 
     def _load(self, topic_id: int) -> tuple[Topic, list[Article], list[Comment]]:
+        from .frozen_inputs import active
+        frozen = active(topic_id)
+        if frozen is not None and self.publishing_mode and not self.research_mode:
+            return frozen
         with session_scope(self.factory) as session:
             topic = session.get(Topic, topic_id)
             if topic is None:
@@ -225,6 +234,11 @@ class OpinionAnalysisWorkflow:
                     self.settings.max_comments_sent_to_gpt_per_topic,
                     include_recent=topic.category in ONGOING_ISSUE_CATEGORIES,
                 )
+                if self.publishing_mode:
+                    from .operations_policy import sample
+                    sampled = sample(session, self.settings, topic_id, article_ids)
+                    if sampled is not None:
+                        comments = sampled
         return topic, articles, comments
 
     def _hashes(self, articles: list[Article], comments: list[Comment]) -> tuple[str, str]:
@@ -505,7 +519,12 @@ class OpinionAnalysisWorkflow:
         batch_size = max(1, min(self.settings.comment_batch_size,
                                 self.settings.openai_comment_request_batch_size))
         total_batches = (len(pending) + batch_size - 1) // batch_size
+        waiting_batches = []
+        completed_batches = 0
+        excluded_batches = 0
         for offset in range(0, len(pending), batch_size):
+            if stage_budget_exhausted(self.gpt, waiting_batches):
+                break
             batch = pending[offset : offset + batch_size]
             batch_number = offset // batch_size + 1
             emit(
@@ -519,6 +538,12 @@ class OpinionAnalysisWorkflow:
             expected = {comment.id for comment in batch}
             try:
                 output = self._parse_comment_batch(topic, framing, batch)
+            except BatchPending as exc:
+                waiting_batches.append(exc)
+                from .completion_policy import enabled
+                if enabled(self.settings) and self.publishing_mode and not self.research_mode:
+                    break
+                continue
             except StructuredResponseError as exc:
                 if (not self.publishing_mode or self.research_mode
                         or exc.reason not in {"refusal", "content_filter", "policy_blocked"}):
@@ -526,6 +551,7 @@ class OpinionAnalysisWorkflow:
                 # Stop this topic's remaining calls at the safety boundary. Do
                 # not split, change models, or resend the denied batch/context.
                 remaining = pending[offset:]
+                excluded_batches = total_batches-batch_number+1
                 with session_scope(self.factory) as session:
                     for comment in remaining:
                         reason = (exc.reason if comment.id in expected
@@ -574,6 +600,24 @@ class OpinionAnalysisWorkflow:
                     session.add(record)
                     session.flush()
                     completed.append(CommentWork(comment, result, record.id))
+            completed_batches += 1
+        from .completion_policy import enabled
+        if enabled(self.settings) and self.publishing_mode and not self.research_mode:
+            from .llm_state import RouterState
+            RouterState(self.settings).event('comment_checkpoint_v32',
+                key=waiting_batches[0].key if waiting_batches else None,
+                topic_id=topic.id, total=len(comments), completed=len(completed),
+                excluded=len(exclusions), waiting=max(0, len(comments)-len(completed)-len(exclusions)))
+            from .llm_state import current_context
+            from .operations_policy import current
+            context=current_context()
+            if current(self.settings) and context.get('input_hash') and context.get('job_id'):
+                RouterState(self.settings).set('operations_progress_v38:'+context['input_hash'],
+                    {'job_id':context['job_id'],'topic_id':topic.id,
+                     'remaining':max(0,len(comments)-len(completed)-len(exclusions))})
+        defer_stage(self.settings, waiting_batches, stage='comment_analysis', topic_id=topic.id,
+                    total=total_batches, completed=completed_batches, excluded=excluded_batches,
+                    progress=self.progress)
         completed.sort(key=lambda item: item.comment.id)
         return completed
 
@@ -691,14 +735,22 @@ class OpinionAnalysisWorkflow:
             progress=self.progress,
         ).analyze_topic(topic_id, force=force)
         framing_works: list[FramingWork] = []
+        pending_framing = []
         for index, article in enumerate(articles, start=1):
+            if stage_budget_exhausted(self.gpt, pending_framing):
+                break
             emit(
                 self.progress,
                 "analysis_detail",
                 topic_id=topic_id,
                 message=f"진보·보수 프레임 판정 {index}/{len(articles)}: article_id={article.id}",
             )
-            framing_works.append(self._analyze_article(topic, neutral.analysis, article, force or refresh_framing))
+            try:
+                framing_works.append(self._analyze_article(topic, neutral.analysis, article, force or refresh_framing))
+            except BatchPending as exc:
+                pending_framing.append(exc)
+        defer_stage(self.settings, pending_framing, stage='article_framing', topic_id=topic_id,
+                    total=len(articles), completed=len(framing_works), progress=self.progress)
         emit(
             self.progress,
             "analysis_detail",
@@ -723,6 +775,20 @@ class OpinionAnalysisWorkflow:
                          "게시 요건 미충족: 양측 주장 필수 설정에 따라 댓글 분석 생략"),
             )
         exclusions: dict[int, str] = {}
+        checkpoint = getattr(self, 'article_checkpoint', None)
+        from .operations_policy import current as operations_policy
+        if checkpoint and operations_policy(self.settings) and not skip_comments and comments:
+            checkpoint(TopicOpinionBundle(topic_id=topic_id,framing=topic_framing,
+                list_brief=make_list_brief(topic_framing, []),
+                article_framing_ids=[work.record_id for work in framing_works],
+                article_input_coverage=[ArticleInputCoverage(article_id=work.article.id,
+                    evidence_origin='body' if work.article.body.strip() else ('summary' if work.article.summary.strip() else 'title'),
+                    characters=sum(len(e.text) for e in work.evidence)) for work in framing_works],
+                orientation_counts=dict(Counter(work.output.orientation for work in framing_works)),
+                comment_orientation_counts={},comment_analysis_count=0,
+                keyword_validation='source_verified',keyword_impacts=[],keyword_relations=[],
+                citations=self._citations(framing_works,topic_framing),
+                warnings=['기사 분석은 완료되었습니다. 댓글 반응은 분석 중이며 아직 집계하지 않았습니다.']))
         comment_works = (
             [] if skip_comments else self._analyze_comments(topic, topic_framing, comments, force,
                                                            exclusions=exclusions)
@@ -733,6 +799,12 @@ class OpinionAnalysisWorkflow:
         )
 
         warnings: list[str] = []
+        if self.publishing_mode and not self.research_mode and operations_policy(self.settings):
+            from .llm_state import RouterState, current_context
+            from .operations_policy import request_policy
+            if request_policy(self.settings, RouterState(self.settings), current_context()):
+                warnings.append(f'운영 표본 {len(comments)}개를 선정해 {len(comment_works)}개를 분석했습니다. '
+                    '기사별로 나누어 인기 댓글과 일반 댓글을 섞었으며 전체 댓글이나 전체 여론을 대표하지 않습니다.')
         if exclusions:
             warnings.append(f"댓글 안전 중단으로 선택된 {len(comments)}개 중 {len(exclusions)}개를 분석에서 제외했습니다. "
                             f"완료된 {len(comment_works)}개만 집계하며, 제외는 판단 유보·중립이 아닙니다. "

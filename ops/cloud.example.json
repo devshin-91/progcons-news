@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "project_root": "/home/ubuntu/progcons-news-cloud",
+  "os_version": "24.04",
+  "architecture": "x86_64",
+  "public_ip": "161.33.221.57",
+  "acme_email": "devshin91@gmail.com",
+  "certbot_version": "5.8.0",
+  "compose_project": "progcons-cloud",
+  "database_mode": "new",
+  "database_backup": null,
+  "router_backup": null,
+  "admin_local_port": 18080,
+  "ssh_user": "ubuntu",
+  "rights_profile": "research",
+  "groq_free_plan_confirmed": false,
+  "gemini_unbilled_project_confirmed": false,
+  "live_provider_probe_limit": 3
+}

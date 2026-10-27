@@ -13,6 +13,16 @@ usage() {
   exit 2
 }
 
+# Both CLI and direct shell entry points use the same owner-aware backend.
+# Local/Windows-style jobs continue through the original implementation below.
+if [[ "${PROGCONS_BACKGROUND_LEGACY_ONLY:-}" != 1 && -f "${project_dir}/src/progcons/background_bridge.py" ]]; then
+  set +e
+  "${PROGCONS_PYTHON:-python}" -m progcons.background_bridge "$action" "$job" "$@"
+  bridge_code=$?
+  set -e
+  [[ "$bridge_code" == 64 ]] || exit "$bridge_code"
+fi
+
 case "$action" in start|status|logs|stop|restart) ;; *) usage ;; esac
 if [[ "$job" == analyze-research ]]; then job=research; fi
 case "$job" in pipeline|prepare-feed|schedule|manager|research|api|ui) ;; all) [[ "$action" == status ]] || usage ;; *) usage ;; esac

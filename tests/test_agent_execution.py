@@ -80,9 +80,13 @@ def _settings(tmp_path, mode="sequential_then_parallel"):
         agent_web_search_enabled=False, category_agent_workers=7,
         category_collection_workers=0,
         category_agent_execution_mode=mode,
-        category_agent_timeout_minutes=5, manager_agent_log_dir=tmp_path / "logs")
+        category_agent_timeout_minutes=5, manager_agent_log_dir=tmp_path / "logs",
+        # v54: five-minute test budget and isolated per-test routing state.
+        manager_cycle_grace_minutes=0, feed_timezone="Asia/Seoul",
+        llm_state_file=tmp_path / "llm-router.sqlite3")
 
 
+@pytest.mark.process_integration
 @pytest.mark.parametrize("first_failed", [False, True])
 def test_full_heavy_agents_finish_in_order_before_all_light_fields_start(tmp_path, monkeypatch, first_failed):
     settings = _settings(tmp_path)
@@ -90,7 +94,7 @@ def test_full_heavy_agents_finish_in_order_before_all_light_fields_start(tmp_pat
     monkeypatch.setattr(agents, "_category_process", _ordering_worker)
     if first_failed:
         monkeypatch.setenv("PROGCONS_TEST_FIRST_AGENT_FAIL", "1")
-    result = agents.run_manager_cycle(settings, factory, now=datetime.now(UTC) + timedelta(hours=2))
+    result = agents.run_manager_cycle(settings, factory, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     assert result["report"]["execution"]["mode"] == "sequential_then_parallel"
     assert result["report"]["execution"]["groups"] == tuple(tuple(g) for g in GROUPS)
     timing = {c: json.loads((settings.manager_agent_log_dir / f"{c}.timing").read_text(encoding="utf-8")) for c in CATEGORIES}
@@ -104,11 +108,12 @@ def test_full_heavy_agents_finish_in_order_before_all_light_fields_start(tmp_pat
     assert not [p for p in mp.active_children() if p.name.startswith("progcons-")]
 
 
+@pytest.mark.process_integration
 def test_all_seven_agents_finish_and_exit_before_next_starts(tmp_path, monkeypatch):
     settings = _settings(tmp_path, mode="sequential")
     factory = build_session_factory(settings.database_url)
     monkeypatch.setattr(agents, "_category_process", _ordering_worker)
-    result = agents.run_manager_cycle(settings, factory, now=datetime.now(UTC) + timedelta(hours=3))
+    result = agents.run_manager_cycle(settings, factory, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     assert result["report"]["execution"]["groups"] == tuple((c,) for c in CATEGORIES)
     assert result["report"]["runtime"]["cycle_hours"] == 3
     timing = {c: json.loads((settings.manager_agent_log_dir / f"{c}.timing").read_text(encoding="utf-8")) for c in CATEGORIES}
@@ -118,6 +123,7 @@ def test_all_seven_agents_finish_and_exit_before_next_starts(tmp_path, monkeypat
     assert not [p for p in mp.active_children() if p.name.startswith("progcons-")]
 
 
+@pytest.mark.process_integration
 def test_parent_refreshes_each_category_after_done_before_next_worker_starts(tmp_path, monkeypatch):
     settings = _settings(tmp_path, mode="sequential").model_copy(update={"openai_api_key":"synthetic-test-key"})
     factory = build_session_factory(settings.database_url)
@@ -135,11 +141,12 @@ def test_parent_refreshes_each_category_after_done_before_next_worker_starts(tmp
         edited.append(category)
         return {"generated":1,"failed":0,"errors":[]}
     monkeypatch.setattr("progcons.reader_briefing_service.generate_day_overviews", overview)
-    result = agents.run_manager_cycle(settings, factory, now=datetime.now(UTC) + timedelta(hours=3))
+    result = agents.run_manager_cycle(settings, factory, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     assert edited == list(CATEGORIES)
     assert list(result["report"]["category_overviews"]) == list(CATEGORIES)
 
 
+@pytest.mark.process_integration
 def test_cycle_timeout_stops_current_field_and_defers_unstarted_fields(tmp_path, monkeypatch):
     settings = _settings(tmp_path)
     factory = build_session_factory(settings.database_url)
@@ -154,7 +161,7 @@ def test_cycle_timeout_stops_current_field_and_defers_unstarted_fields(tmp_path,
     monkeypatch.setattr(agents, "time", SimpleNamespace(
         monotonic=lambda: time.monotonic() + clock.advance, sleep=time.sleep))
     result = agents.run_manager_cycle(settings, factory, progress=progress,
-                                     now=datetime.now(UTC) + timedelta(hours=2))
+                                     now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     assert result["report"]["agent_results"]["politics"]["status"] == "timeout"
     assert not (settings.manager_agent_log_dir / "politics.timing").exists()
     assert all(result["report"]["agent_results"][c]["status"] == "deferred" for c in CATEGORIES if c != "politics")
@@ -184,6 +191,7 @@ def _prefetch_worker(config, cycle_id, category, window, hints, mailbox, resume,
                      semaphore, permit_lock, permit_owned)
 
 
+@pytest.mark.process_integration
 def test_parallel_collection_is_bounded_then_all_analysis_is_sequential(tmp_path, monkeypatch):
     settings = _settings(tmp_path, mode="sequential").model_copy(update={"category_collection_workers": 2})
     factory = build_session_factory(settings.database_url)
@@ -193,7 +201,7 @@ def test_parallel_collection_is_bounded_then_all_analysis_is_sequential(tmp_path
         registrations.append(list(ids))
         return {"registered": len(ids)}
     monkeypatch.setattr("progcons.research_cohort.register_topic_ids", register)
-    result = agents.run_manager_cycle(settings, factory, now=datetime.now(UTC))
+    result = agents.run_manager_cycle(settings, factory, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     timing = {c: json.loads((settings.manager_agent_log_dir / f"{c}.timing").read_text(encoding="utf-8")) for c in CATEGORIES}
     collected = {c: json.loads((settings.manager_agent_log_dir / f"{c}.collection").read_text(encoding="utf-8")) for c in CATEGORIES}
     assert max(v["end"] for v in collected.values()) < min(v["analysis_start"] for v in timing.values())
@@ -209,6 +217,7 @@ def test_parallel_collection_is_bounded_then_all_analysis_is_sequential(tmp_path
     assert all(r["status"] == "completed" for r in result["report"]["agent_results"].values())
 
 
+@pytest.mark.process_integration
 @pytest.mark.parametrize("first_failed", [False, True])
 def test_two_analysis_slots_refill_without_a_pair_barrier(tmp_path, monkeypatch, first_failed):
     monkeypatch.setenv("PROGCONS_TEST_REFILL_BARRIER", "1")
@@ -219,7 +228,7 @@ def test_two_analysis_slots_refill_without_a_pair_barrier(tmp_path, monkeypatch,
         lambda *args: {"registered": 7})
     if first_failed:
         monkeypatch.setenv("PROGCONS_TEST_FIRST_AGENT_FAIL", "1")
-    result = agents.run_manager_cycle(settings, factory, now=datetime.now(UTC))
+    result = agents.run_manager_cycle(settings, factory, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     timing = {c: json.loads((settings.manager_agent_log_dir / f"{c}.timing").read_text(encoding="utf-8")) for c in CATEGORIES}
     collection = [json.loads(p.read_text(encoding="utf-8")) for p in settings.manager_agent_log_dir.glob("*.collection")]
     assert max(r["end"] for r in collection) < min(r["analysis_start"] for r in timing.values())
@@ -279,6 +288,7 @@ def test_manager_search_shares_one_planning_budget_and_leaves_config_fallback(mo
     assert all("잔여 예산 부족" in result["by_category"][c]["reason"] for c in CATEGORIES[1:])
 
 
+@pytest.mark.process_integration
 def test_long_first_analysis_keeps_full_remaining_cycle_budget(tmp_path, monkeypatch):
     settings = _settings(tmp_path, mode="sequential")
     factory = build_session_factory(settings.database_url)
@@ -290,24 +300,21 @@ def test_long_first_analysis_keeps_full_remaining_cycle_budget(tmp_path, monkeyp
             clock.advance = 70  # Exceeds the removed ~54-second weighted quota.
     monkeypatch.setattr(agents, "time", SimpleNamespace(
         monotonic=lambda: time.monotonic() + clock.advance, sleep=time.sleep))
-    result = agents.run_manager_cycle(settings, factory, progress=progress, now=datetime.now(UTC))
+    result = agents.run_manager_cycle(settings, factory, progress=progress, now=datetime(2026, 1, 15, 0, 0, tzinfo=UTC))
     assert result["report"]["execution"]["stages"][0]["budget_seconds"] > 290
     assert all(r["status"] == "completed" for r in result["report"]["agent_results"].values())
 
 
-def test_late_calendar_start_is_not_clipped_to_window_end(tmp_path, monkeypatch):
+def test_late_calendar_start_defers_before_reserved_window_end(tmp_path, monkeypatch):
     settings = _settings(tmp_path, mode="sequential")
     factory = build_session_factory(settings.database_url)
     monkeypatch.setattr(agents, "_category_process", _ordering_worker)
-    fixed = datetime(2026, 10, 3, 14, 59, 59, tzinfo=UTC)  # One second before midnight KST.
-    class FixedDatetime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return fixed.astimezone(tz) if tz else fixed.replace(tzinfo=None)
-    monkeypatch.setattr(agents, "datetime", FixedDatetime)
+    fixed = datetime(2026, 10, 3, 14, 59, 59, tzinfo=UTC)
     result = agents.run_manager_cycle(settings, factory, now=fixed)
-    assert result["report"]["execution"]["stages"][0]["budget_seconds"] > 290
-    assert all(r["status"] == "completed" for r in result["report"]["agent_results"].values())
+    assert result["report"]["execution"]["timing_policy"]["work_budget_seconds"] == 0
+    assert all(r["status"] == "deferred" for r in result["report"]["agent_results"].values())
+    assert not list(settings.manager_agent_log_dir.glob("*.timing"))
+    assert not [p for p in mp.active_children() if p.name.startswith("progcons-")]
 
 
 def test_manager_does_not_start_a_search_with_four_seconds_left(monkeypatch):

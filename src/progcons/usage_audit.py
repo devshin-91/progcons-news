@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sqlite3
 from collections import defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -13,7 +14,7 @@ from pathlib import Path
 from .runtime_logs import _current_log, log_runtime_event
 
 _task = ContextVar("api_usage_task", default=None)
-CONTEXT_KEYS = ("topic_id", "article_id", "family_key", "research_run_id",
+CONTEXT_KEYS = ("topic_id", "article_id", "family_key", "research_run_id", "release_id", "job_id", "input_hash", "request_key",
                 "workflow", "workload", "prompt_version", "metric_version", "sampling_version")
 METRICS = ("input", "output", "total", "reasoning", "cached_input", "cache_write")
 
@@ -62,14 +63,23 @@ def write_usage(settings, diagnostics, *, success):
     operation = _current_log.get()
     schema = diagnostics.get("schema", "")
     context = dict(_task.get() or {})
+    context.update({k:v for k,v in diagnostics.items() if k in {*CONTEXT_KEYS,'cycle_id','category'} and v is not None})
+    try:
+        from .model_routing_policy import effective
+        routing = effective(settings)
+    except (OSError, ValueError, sqlite3.Error):
+        routing = {}  # An observation failure must not turn a completed call into a retry.
     record = {
         "event": "api_usage", "timestamp": datetime.now(UTC).isoformat(),
         "environment": settings.api_usage_environment,
+        "routing_mode": routing.get('mode'),
+        "free_routing_enabled": routing.get('free_enabled'),
+        "enabled_paid_fallbacks": routing.get('paid_fallbacks'),
         **{key: context.get(key) for key in CONTEXT_KEYS},
         "workload": "research" if schema.startswith("Research") else context.get("workload", "operations"),
         "role": operation.role if operation else None,
         "category": context.get("category") or (operation.category if operation else None),
-        "cycle_id": operation.cycle_id if operation else None,
+        "cycle_id": context.get('cycle_id') or (operation.cycle_id if operation else None),
         "success": success,
         **{key: diagnostics.get(key) for key in (
             "call_id", "request_group_id", "request_index", "model", "schema", "attempt",
@@ -138,7 +148,8 @@ def summarize_usage(root, *, since=None, until=None):
                 seen.add(identity)
                 group = (stamp.astimezone(ZoneInfo("Asia/Seoul")).date().isoformat(),
                          row.get("environment"), row.get("workload"), row.get("model"), row.get("schema"),
-                         row.get("category"), row.get("workflow"), row.get("reasoning_effort"))
+                         row.get("category"), row.get("workflow"), row.get("reasoning_effort"),
+                         row.get("routing_mode"), row.get("free_routing_enabled"))
                 total = groups[group]
                 total["requests"] += 1
                 total["failed"] += not row.get("success", False)
@@ -151,7 +162,7 @@ def summarize_usage(root, *, since=None, until=None):
                     else:
                         total["missing_fields"][key] += 1
     return {"groups": [{**dict(zip(("date_kst", "environment", "workload", "model", "schema",
-                                    "category", "workflow", "reasoning_effort"), key)),
+                                    "category", "workflow", "reasoning_effort", "routing_mode", "free_routing_enabled"), key)),
                          **value} for key, value in sorted(groups.items(), key=lambda pair: str(pair[0]))],
             "files": len(paths), "requests": len(seen), "malformed_lines": malformed,
             "duplicate_records_ignored": duplicates,

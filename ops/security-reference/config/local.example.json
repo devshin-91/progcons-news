@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "project": "/home/ckstn/progcons-news",
+  "python": "/home/ckstn/progcons-news/venv/bin/python",
+  "origin": "http://127.0.0.1",
+  "briefing_date": "2026-10-10",
+  "request_interval": 1.1,
+  "api_service": "progcons-api.service",
+  "api_uid": 60000,
+  "api_gid": 60000,
+  "api_groups": [
+    60000
+  ],
+  "firewall_checker": "/usr/local/libexec/progcons-api-firewall.py",
+  "containers": {
+    "nginx": {
+      "name": "progcons-news-poc-nginx-1",
+      "uid": 0,
+      "gid": 0,
+      "cap_eff": "4e3",
+      "cap_bnd": "4e3"
+    },
+    "redis": {
+      "name": "progcons-news-poc-redis-1",
+      "uid": 999,
+      "gid": 1000,
+      "cap_eff": "0",
+      "cap_bnd": "c3"
+    },
+    "db": {
+      "name": "progcons-postgres",
+      "uid": 999,
+      "gid": 999,
+      "cap_eff": "0",
+      "cap_bnd": "0"
+    }
+  },
+  "external_host": null,
+  "external_ports": [
+    8000,
+    5432,
+    6379,
+    8081,
+    8787
+  ],
+  "external_observer": false,
+  "trivy_binary": "trivy",
+  "fail_severities": [
+    "CRITICAL",
+    "HIGH"
+  ],
+  "image_services": [
+    "nginx",
+    "redis",
+    "db"
+  ],
+  "admin_origin": "http://127.0.0.1:18000"
+}

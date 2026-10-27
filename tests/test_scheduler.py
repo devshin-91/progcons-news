@@ -41,6 +41,9 @@ def test_scheduler_registers_research_as_an_independent_bounded_job(tmp_path, mo
         "news-cycle",
         "main-edition-publication",
         "bounded-research-worker",
+        "admin-status",
+        "main-snapshot-refresh",
+        "pipeline-control",
     }
     assert by_id["news-cycle"][2]["misfire_grace_time"] == 300
     assert by_id["news-cycle"][2]["max_instances"] == 1
@@ -114,7 +117,8 @@ def test_run_now_does_not_shift_fixed_briefing_clock(tmp_path, monkeypatch):
     tz = ZoneInfo("Asia/Seoul")
     start = datetime(2026, 10, 10, 15, 10, tzinfo=tz)
     run_scheduler(settings, run_now_at=start)
-    assert set(jobs) == {"news-cycle", "immediate-cycle", "main-edition-publication"}
+    assert set(jobs) == {"news-cycle", "immediate-cycle", "main-edition-publication",
+                         "admin-status", "main-snapshot-refresh", "pipeline-control"}
     assert jobs["immediate-cycle"].get_next_fire_time(None, start) == start
     assert jobs["news-cycle"].get_next_fire_time(None, start) == datetime(2026, 10, 10, 21, tzinfo=tz)
     assert jobs["news-cycle"].get_next_fire_time(None, datetime(2026, 10, 10, 23, tzinfo=tz)) == datetime(2026, 10, 11, 3, tzinfo=tz)

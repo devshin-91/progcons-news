@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew ProgCons IP certificate
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/progcons-certbot/bin/certbot renew --cert-name progcons-ip --quiet

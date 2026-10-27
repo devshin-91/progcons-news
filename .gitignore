@@ -46,3 +46,6 @@ frontend/.env.local
 *.zip
 *.dump
 *.backup
+/ops/cloud.json
+/ops/client.json
+/ops/state/

@@ -2,9 +2,28 @@ import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import pytest
 from typer.testing import CliRunner
 
 from progcons.cli import _progress_printer, app
+
+
+@pytest.mark.parametrize("metrics", [{}, {"index": 1, "total": 2,
+    "duration_seconds": 120, "eta_seconds": None}])
+def test_batch_wait_progress_accepts_sparse_or_full_event_without_false_eta(capsys, metrics):
+    _progress_printer({"event": "topic_done", "topic_id": 24, "status": "waiting_batch",
+                       "message": "완료 후 이어서 처리합니다.", **metrics})
+    output = capsys.readouterr().err
+    assert "topic_id=24 waiting_batch" in output
+    assert "완료 시각 미정" in output
+    assert "완료 후 이어서 처리합니다." in output
+    assert "예상 남은 시간" not in output
+
+
+def test_completed_topic_progress_preserves_local_duration_and_eta(capsys):
+    _progress_printer({"event": "topic_done", "topic_id": 24, "status": "ready",
+                       "index": 1, "total": 2, "duration_seconds": 62, "eta_seconds": 65})
+    assert "[분석 1/2] topic_id=24 ready (1분 2초) · 예상 남은 시간 1분 5초" in capsys.readouterr().err
 
 
 def test_collection_success_progress_accepts_empty_error(capsys):

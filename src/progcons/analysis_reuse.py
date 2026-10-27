@@ -41,3 +41,15 @@ def store_reuse(factory, key, stage, value):
             from sqlalchemy.dialects.sqlite import insert
         session.execute(insert(AnalysisReuseRecord).values(**values).on_conflict_do_nothing(
             index_elements=["cache_key"]))
+
+
+def discard_invalid_reuse(factory, key, expected):
+    """Remove only the rejected value; preserve a concurrently replaced entry."""
+    from sqlalchemy import delete
+    with session_scope(factory) as session:
+        record = session.get(AnalysisReuseRecord, key)
+        if record is not None and json.loads(record.result_json) == expected:
+            session.execute(delete(AnalysisReuseRecord).where(
+                AnalysisReuseRecord.cache_key == key,
+                AnalysisReuseRecord.result_json == record.result_json,
+            ))

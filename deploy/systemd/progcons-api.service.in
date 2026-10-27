@@ -1,0 +1,35 @@
+[Unit]
+Description=ProgCons read API
+Wants=docker.service
+After=network.target docker.service systemd-tmpfiles-setup.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=progcons-web
+Group=progcons-web
+WorkingDirectory=@PROJECT@
+Environment=PROGCONS_PROJECT_ROOT=@PROJECT@
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=API_WRITE_TOKEN=
+ExecStart=@PROJECT@/venv/bin/python -m uvicorn progcons.api:app --uds /run/progcons-api/api.sock --workers 1 --proxy-headers --forwarded-allow-ips=*
+RuntimeDirectory=progcons-api
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+UMask=0007
+CapabilityBoundingSet=
+InaccessiblePaths=-/run/docker.sock -@PROJECT@/.env.compose -@PROJECT@/.git
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

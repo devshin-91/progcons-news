@@ -75,7 +75,7 @@ def test_cron_jobs_use_four_starts_and_four_publications(tmp_path, monkeypatch, 
         assert runtime_info(settings)["cycle_start_hours"] == expected
 
 
-def test_opening_job_only_refreshes_cache_even_while_cycle_is_busy(monkeypatch):
+def test_opening_job_selects_ready_snapshots_and_refreshes_cache_while_analysis_is_busy(monkeypatch):
     from progcons import feed_cache
     calls = []
     def forbidden(*args, **kwargs):
@@ -83,10 +83,13 @@ def test_opening_job_only_refreshes_cache_even_while_cycle_is_busy(monkeypatch):
     monkeypatch.setattr(scheduling, "_schedule_lock", forbidden)
     monkeypatch.setattr(scheduling, "run_collection_pipeline", forbidden)
     monkeypatch.setattr(scheduling, "run_discovery_pipeline", forbidden)
+    monkeypatch.setattr('progcons.main_publication.refresh_main_snapshots',
+        lambda *args: calls.append('snapshot') or {'status':'updated','updated_editions':['midnight']})
     monkeypatch.setattr(feed_cache, "refresh_feed_cache", lambda *args: calls.append("cache") or {"status": "disabled"})
     events = []
-    assert scheduling._scheduled_main_publication(Settings(_env_file=None), object(), events.append) == {"status": "disabled"}
-    assert calls == ["cache"]
+    result = scheduling._scheduled_main_publication(Settings(_env_file=None), object(), events.append)
+    assert result['cache'] == {"status": "disabled"} and result['snapshot']['status'] == 'updated'
+    assert calls == ["snapshot", "cache"]
     assert events[0]["event"] == "schedule_job_start"
 
 

@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "summary": "SEC-01 HTTP 경계 검사",
+  "evidence": {
+    "request_count": 5,
+    "report": "sec1.json"
+  }
+}

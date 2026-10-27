@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "summary": "공개 관리자·게시/미게시 데이터 경계 검사",
+  "evidence": {
+    "checks": [
+      {
+        "status": "PASS",
+        "summary": "SEC-05 HTTP 경계 검사",
+        "evidence": {
+          "request_count": 14,
+          "report": "sec5.json"
+        }
+      },
+      {
+        "status": "PASS",
+        "summary": "SEC-06 HTTP 경계 검사",
+        "evidence": {
+          "request_count": 8,
+          "report": "sec6.json"
+        }
+      }
+    ],
+    "limits": "GET만 사용. 공개 데이터가 없는 날짜는 PASS로 처리하지 않음"
+  }
+}

@@ -177,12 +177,29 @@ class Settings(BaseSettings):
     gemini_unbilled_project_confirmed: bool = False
     llm_state_file: Path = Path("data/llm_router.sqlite3")
     llm_catalog_ttl_seconds: int = Field(default=300, ge=0, le=3600)
+    llm_completion_first_enabled: bool = False
+    analysis_frozen_inputs_enabled: bool = False
+    # Strict mode requires explicit schema/provider/model approval. Empty means no free calls.
+    llm_qualified_free_only: bool = False
+    llm_qualified_free_models: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+    llm_latency_policy_enabled: bool = False
+    llm_free_total_seconds: int = Field(default=30, ge=5, le=300)
+    llm_free_total_attempts: int = Field(default=2, ge=1, le=10)
+    llm_comment_part_size: int = Field(default=4, ge=1, le=20)
+    llm_comment_part_token_budget: int = Field(default=6500, ge=2000, le=32000)
+    llm_openai_direct_enabled: bool = False
+    manager_shared_discovery_enabled: bool = False
     llm_free_timeout_seconds: float = Field(default=35, ge=1, le=120)
     llm_free_max_attempts: int = Field(default=100, ge=1, le=100)
+    llm_model_unavailable_retry_seconds: int = Field(default=86400, ge=300, le=604800)
+    llm_provider_auth_retry_seconds: int = Field(default=300, ge=60, le=3600)
+    llm_groq_default_tpm: int = Field(default=8000, ge=512, le=1_000_000)
     llm_openrouter_models: list[str] = Field(default_factory=list)
     llm_groq_models: list[str] = Field(default_factory=list)
     llm_gemini_models: list[str] = Field(default_factory=list)
     llm_batch_poll_seconds: int = Field(default=60, ge=10, le=3600)
+    # Local wait budget; a remote cancellation must finish before paid failover.
+    llm_batch_max_wait_seconds: int = Field(default=7200, ge=60, le=86400)
     llm_batch_size: int = Field(default=100, ge=1, le=1000)
     llm_batch_resume_seconds: int = Field(default=120, ge=1, le=600)
     llm_queued_input_retention_hours: int = Field(default=72, ge=24, le=168)
@@ -222,7 +239,10 @@ class Settings(BaseSettings):
     manager_cycle_hours: Literal[2, 3, 6] = 6
     manager_fixed_briefing_schedule: bool = True
     category_agent_execution_mode: Literal["rolling_two", "sequential", "sequential_then_parallel", "parallel"] = "rolling_two"
-    category_agent_timeout_minutes: int = Field(default=165, ge=1, le=170)
+    # Soft work target; grace extends the Manager's foreground work budget.
+    category_agent_timeout_minutes: int = Field(default=180, ge=1, le=360)
+    manager_cycle_grace_minutes: int = Field(default=150, ge=0, le=360)
+    manager_cycle_reserve_minutes: int = Field(default=30, ge=5, le=60)
     manager_agent_log_dir: Path = PROJECT_ROOT / "logs"
     api_usage_environment: Literal["operations", "cohort"] = "operations"
     agent_web_search_enabled: bool = True
@@ -230,6 +250,12 @@ class Settings(BaseSettings):
     agent_search_timeout_seconds: float = Field(default=120, ge=1, le=180)
     agent_search_max_tool_calls: int = Field(default=2, ge=1, le=8)
     admin_password: str = Field(default="", repr=False)
+    admin_password_file: Path | None = Field(default=None, repr=False)
+    admin_pipeline_status_file: Path | None = None
+    @field_validator("admin_password_file", "admin_pipeline_status_file", mode="before")
+    @classmethod
+    def optional_admin_file(cls, value):
+        return None if value == "" else value
     # Empty or unsuitable credentials disable HTTP write APIs; never reuse an LLM key.
     api_write_token: str = Field(default="", repr=False)
     @field_validator("analysis_prompt_version", "research_judge_prompt_version")
@@ -267,6 +293,12 @@ class Settings(BaseSettings):
         ),
     )
     min_comments_per_article: int = Field(default=50, ge=0)
+    # Enabled explicitly by the v21 apply script; legacy installations remain compatible.
+    analysis_dispatch_cutoff_enabled: bool = False
+    secondary_analysis_gate_enabled: bool = False
+    secondary_min_articles: int = Field(default=5, ge=1)
+    secondary_min_publishers: int = Field(default=3, ge=1)
+    secondary_topics_per_cycle: int = Field(default=2, ge=1)
     topics_per_category: int = Field(default=10, ge=1)
     published_topics_per_category: int = Field(default=8, ge=1)
     min_comments_by_category: dict[str, int] = Field(
@@ -345,6 +377,16 @@ class Settings(BaseSettings):
         self.sources_file = _project_path(self.sources_file)
         self.comment_inbox_dir = _project_path(self.comment_inbox_dir)
         self.llm_state_file = _project_path(self.llm_state_file)
+        if self.admin_pipeline_status_file is not None:
+            self.admin_pipeline_status_file = _project_path(self.admin_pipeline_status_file)
+        if self.admin_password_file is not None:
+            self.admin_password_file = _project_path(self.admin_password_file)
+            if not self.admin_password:
+                if self.admin_password_file.is_symlink() or self.admin_password_file.stat().st_mode & 0o007:
+                    raise RuntimeError("admin_password_file_must_not_be_a_symlink_or_world_accessible")
+                self.admin_password = self.admin_password_file.read_text(encoding="utf-8").rstrip("\r\n")
+                if not self.admin_password or "\n" in self.admin_password or "\r" in self.admin_password:
+                    raise RuntimeError("admin_password_file_must_contain_one_nonempty_line")
         if any(value < 0 for value in self.min_comments_by_category.values()):
             raise ValueError("MIN_COMMENTS_BY_CATEGORY 값은 0 이상이어야 합니다.")
         if self.research_min_raw_comments < self.research_min_relevant_comments:
@@ -362,3 +404,9 @@ class Settings(BaseSettings):
 def load_sources(path: Path) -> list[SourceConfig]:
     payload: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return [SourceConfig.model_validate(item) for item in payload.get("sources", [])]
+
+
+# progcons-secret-source-v52
+from .secret_settings import configure as _configure_secret_sources_v52
+
+_configure_secret_sources_v52(Settings)

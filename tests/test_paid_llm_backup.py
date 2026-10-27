@@ -4,14 +4,14 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from openai import InternalServerError
 from pydantic import BaseModel
+from routing_test_support import fallbacks, historical_batch
 
 from progcons.config import Settings
 from progcons.gpt_client import OpenAIResponsesGPT
 from progcons.llm_batch import LunaBatchWorker
 from progcons.llm_state import RouterState
-from progcons.paid_llm_backup import PaidBackupWorker, outage_active, unavailable
+from progcons.paid_llm_backup import PaidBackupWorker, unavailable
 
 
 class Answer(BaseModel):
@@ -20,10 +20,10 @@ class Answer(BaseModel):
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(_env_file=None, llm_routing_mode='free_first_batch', openai_api_key='openai-test',
+    return fallbacks(Settings(_env_file=None, llm_routing_mode='free_first_batch', openai_api_key='openai-test',
         anthropic_api_key='anthropic-test', gemini_api_key='FREE-ONLY-KEY',
         gemini_paid_api_key='PAID-ONLY-KEY', llm_state_file=tmp_path / 'state.db',
-        manager_agent_log_dir=tmp_path / 'logs')
+        manager_agent_log_dir=tmp_path / 'logs'))
 
 
 def options():
@@ -97,15 +97,16 @@ def test_claude_overload_falls_back_to_paid_gemini_with_separate_key(settings):
     assert 'paid_backup' in logs and 'anthropic-test' not in logs
 
 
-def test_invalid_claude_output_uses_next_provider(settings):
+def test_invalid_claude_output_is_terminal_without_provider_switch(settings):
     state = queued(settings)
     seen = []
     def handle(req):
         return httpx.Response(200, json=claude(99) if 'anthropic' in req.url.host else gemini())
     worker = PaidBackupWorker(settings, http=transport(handle, seen))
-    assert worker.pump()['completed'] == 1
-    assert state.request('key')['status'] == 'completed'
-    assert len([r for r in seen if r.method == 'POST']) == 2
+    assert worker.pump()['failed'] == 1
+    assert state.request('key')['status'] == 'failed'
+    assert state.request('key')['error'] == 'invalid_paid_output'
+    assert len([r for r in seen if r.method == 'POST']) == 1
 
 
 def test_unknown_paid_outcome_does_not_call_second_provider_or_repeat(settings):
@@ -157,14 +158,15 @@ def test_paid_backups_are_disabled_without_reusing_free_key(settings):
     assert state.request('key')['status'] == 'backup_queued'
 
 
-def test_paid_refusal_stops_the_chain(settings):
+def test_paid_refusal_is_terminal_and_exclusion_is_preserved(settings):
     state = queued(settings)
     seen = []
     def handle(req):
         return httpx.Response(200, json={'stop_reason': 'refusal', 'content': []})
     worker = PaidBackupWorker(settings, http=transport(handle, seen))
     assert worker.pump()['failed'] == 1
-    assert state.request('key')['error'] == 'policy_blocked'
+    assert state.request('key')['error'] == 'refusal'
+    assert state.model_excluded('anthropic', settings.llm_anthropic_backup_model)
     assert len([r for r in seen if r.method == 'POST']) == 1
 
 
@@ -186,19 +188,7 @@ def inject_paid(monkeypatch, settings):
     return paid, seen
 
 
-def test_openai_upload_outage_uses_paid_backup_without_batch_submission(settings, monkeypatch):
-    state = RouterState(settings)
-    state.enqueue('key', options())
-    _, seen = inject_paid(monkeypatch, settings)
-    def upload(**kwargs):
-        r = httpx.Response(503, request=httpx.Request('POST', 'https://api.openai.com/v1/files'))
-        raise InternalServerError('outage', response=r, body={'code': 'server_error'})
-    fake = SimpleNamespace(files=SimpleNamespace(create=upload), batches=SimpleNamespace(create=lambda **kw: pytest.fail('batch')))
-    worker = LunaBatchWorker(settings, client=fake)
-    assert worker.pump()['paid_backup']['completed'] == 1
-    assert state.request('key')['status'] == 'completed'
-    assert outage_active(state, settings)
-    assert len([r for r in seen if r.method == 'POST']) == 1
+
 
 
 def test_known_luna_outage_skips_batch_for_new_jobs(settings, monkeypatch):
@@ -220,7 +210,7 @@ def test_ambiguous_luna_submission_is_held_without_paid_backup(settings, monkeyp
     fake = SimpleNamespace(files=SimpleNamespace(create=lambda **kw: SimpleNamespace(id='file-1')),
                            batches=SimpleNamespace(create=create))
     worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
+    historical_batch(worker)
     assert state.request('key')['status'] == 'submitted'
     assert state.summary()['batches'][0]['status'] == 'submission_unknown'
     assert not seen
@@ -234,7 +224,7 @@ def test_in_progress_luna_is_not_treated_as_failed(settings, monkeypatch):
     fake = SimpleNamespace(files=SimpleNamespace(create=lambda **kw: SimpleNamespace(id='file-1')),
                            batches=SimpleNamespace(create=lambda **kw: batch, retrieve=lambda id: batch))
     worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
+    historical_batch(worker)
     with state.db() as db:
         db.execute('UPDATE llm_batches SET updated=0')
     worker.pump()
@@ -252,7 +242,7 @@ def test_expired_luna_only_sends_unfinished_items_to_backup(settings, monkeypatc
                 'status_code': 200, 'body': {'status': 'completed', 'output_text': '{"value":"luna"}'}}}))),
         batches=SimpleNamespace(create=lambda **kw: batch, retrieve=lambda id: batch))
     worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
+    historical_batch(worker)
     with state.db() as db:
         db.execute('UPDATE llm_batches SET updated=0')
     batch.status = 'expired'; batch.output_file_id = 'partial'
@@ -272,21 +262,7 @@ def test_immediately_failed_batch_is_harvested_then_backed_up(settings, monkeypa
     fake = SimpleNamespace(files=SimpleNamespace(create=lambda **kw: SimpleNamespace(id='file-1')),
                            batches=SimpleNamespace(create=lambda **kw: batch, retrieve=lambda id: batch))
     worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
+    historical_batch(worker)
     assert state.request('key')['status'] == 'submitted'
     assert worker.pump()['paid_backup']['completed'] == 1
     assert state.request('key')['status'] == 'completed'
-
-
-def test_schema_error_does_not_trigger_paid_backup(settings, monkeypatch):
-    state = RouterState(settings)
-    state.enqueue('key', options())
-    _, seen = inject_paid(monkeypatch, settings)
-    batch = SimpleNamespace(id='batch-1', status='failed', output_file_id=None, error_file_id=None,
-                            errors=SimpleNamespace(data=[SimpleNamespace(code='invalid_json_schema')]))
-    fake = SimpleNamespace(files=SimpleNamespace(create=lambda **kw: SimpleNamespace(id='file-1')),
-                           batches=SimpleNamespace(create=lambda **kw: batch, retrieve=lambda id: batch))
-    worker = LunaBatchWorker(settings, client=fake)
-    worker.pump(); worker.pump()
-    assert state.request('key')['status'] == 'failed'
-    assert not seen

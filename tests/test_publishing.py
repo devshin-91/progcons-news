@@ -895,7 +895,8 @@ def test_bulk_credit_retry_defaults_to_preview_without_api_calls(tmp_path, monke
         assert session.scalar(select(AnalysisJob.status).order_by(AnalysisJob.id)) == 'failed'
 
 
-def test_luna_batch_wait_is_durable_and_resumes_only_completed_requests(tmp_path, monkeypatch):
+def test_luna_batch_wait_is_durable_and_resumes_only_completed_requests(tmp_path, monkeypatch, capsys):
+    from progcons.cli import _progress_printer
     from progcons.llm_batch import resume_waiting_releases
     from progcons.llm_state import BatchPending, RouterState
     settings = Settings(_env_file=None, rights_profile='research',
@@ -907,6 +908,10 @@ def test_luna_batch_wait_is_durable_and_resumes_only_completed_requests(tmp_path
     release_id, _, _ = enqueue_latest_release(factory, settings)
     state = RouterState(settings)
     calls = []
+    events = []
+    def progress(event):
+        events.append(event)
+        _progress_printer(event)
     class Workflow:
         def __init__(self, *args, **kwargs):
             self.gpt = SimpleNamespace()
@@ -931,15 +936,20 @@ def test_luna_batch_wait_is_durable_and_resumes_only_completed_requests(tmp_path
             return SimpleNamespace(bundle=bundle, record_id=record_id)
     monkeypatch.setattr('progcons.publishing.OpinionAnalysisWorkflow', Workflow)
     monkeypatch.setattr('progcons.publishing.OpenAIResponsesGPT', lambda *a, **k: SimpleNamespace())
-    first = run_release_jobs(factory, settings, release_id, generate_overviews=False)
+    first = run_release_jobs(factory, settings, release_id, generate_overviews=False, progress=progress)
     assert first['errors'] == {}
     assert first['job_status_counts'] == {'waiting_batch': 2}
+    waits = [event for event in events if event['event'] == 'topic_done']
+    assert [(event['index'], event['total']) for event in waits] == [(1, 2), (2, 2)]
+    assert all(event['status'] == 'waiting_batch' and event['eta_seconds'] is None
+               and event['duration_seconds'] >= 0 for event in waits)
+    assert '완료 시각 미정' in capsys.readouterr().err
     with session_scope(factory) as session:
         assert session.get(FeedRelease, release_id).status == 'building'
     assert resume_waiting_releases(settings, factory) == []
     first_topic = calls[0]
     state.result(str(first_topic), {})
-    result = resume_waiting_releases(settings, factory)
+    result = resume_waiting_releases(settings, factory, progress=progress)
     assert result[0]['published'] and result[0]['partial']
     assert result[0]['job_status_counts'] == {'ready': 1, 'waiting_batch': 1}
     assert calls.count(first_topic) == 2

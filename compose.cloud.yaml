@@ -1,0 +1,19 @@
+services:
+  nginx:
+    environment:
+      PROGCONS_API_UPSTREAM: "unix:/run/progcons-api/api.sock:"
+    volumes:
+      - ./deploy/nginx/runtime-cloud.conf:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: /run/progcons-api
+        target: /run/progcons-api
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /var/lib/letsencrypt
+        target: /var/www/acme
+        read_only: true
+        bind:
+          create_host_path: false

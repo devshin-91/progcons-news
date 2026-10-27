@@ -1,0 +1,63 @@
+{
+  "base_url": "http://127.0.0.1:34025/api",
+  "briefing_date": "2026-10-10",
+  "requests": [
+    {
+      "path": "/health",
+      "status": 200,
+      "expected": 200,
+      "outcome": "health",
+      "passed": true
+    },
+    {
+      "path": "/ready",
+      "status": 200,
+      "expected": 200,
+      "outcome": "ready",
+      "passed": true
+    },
+    {
+      "path": "/home?briefing_date=2026-10-10&top_limit=5&category_limit=100&ready_only=true",
+      "status": 200,
+      "expected": 200,
+      "outcome": "published-home",
+      "passed": true
+    },
+    {
+      "path": "/home?ready_only=false",
+      "status": 403,
+      "expected": 403,
+      "outcome": "unpublished-home-denied",
+      "passed": true
+    },
+    {
+      "path": "/topics?ready_only=false",
+      "status": 403,
+      "expected": 403,
+      "outcome": "unpublished-topics-denied",
+      "passed": true
+    },
+    {
+      "path": "/topics/0/analysis",
+      "status": 404,
+      "expected": 404,
+      "outcome": "raw-topic-denied",
+      "passed": true
+    },
+    {
+      "path": "/articles/0/analysis",
+      "status": 404,
+      "expected": 404,
+      "outcome": "raw-article-denied",
+      "passed": true
+    },
+    {
+      "path": "/topics/1/page",
+      "status": 200,
+      "expected": 200,
+      "outcome": "published-page",
+      "passed": true
+    }
+  ],
+  "passed": true
+}
