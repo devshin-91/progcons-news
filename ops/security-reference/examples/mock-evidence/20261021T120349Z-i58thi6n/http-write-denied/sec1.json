@@ -1,0 +1,51 @@
+{
+  "patch": "SEC-01",
+  "checked_at": "2026-10-21T12:04:19.708346+00:00",
+  "base_url": "http://127.0.0.1:34025/api",
+  "request_count": 5,
+  "passed": true,
+  "write_mode_consistent": true,
+  "checks": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34025/api/health",
+      "status": 200,
+      "passed": true,
+      "outcome": "public-health-ok",
+      "elapsed_seconds": 0.002991
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34025/api/topics/security-probe-invalid-id/analysis",
+      "status": 503,
+      "passed": true,
+      "outcome": "writes-disabled",
+      "elapsed_seconds": 0.001729
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34025/api/topics/security-probe-invalid-id/opinion-analysis",
+      "status": 503,
+      "passed": true,
+      "outcome": "writes-disabled",
+      "elapsed_seconds": 0.002011
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34025/api/articles/security-probe-invalid-id/comments/import",
+      "status": 503,
+      "passed": true,
+      "outcome": "writes-disabled",
+      "elapsed_seconds": 0.001551
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34025/api/publishers/__security_auth_probe__",
+      "status": 503,
+      "passed": true,
+      "outcome": "writes-disabled",
+      "elapsed_seconds": 0.002374
+    }
+  ],
+  "limits": "No valid write inputs or tokens sent. Positive auth, DB/LLM boundaries and other security controls require separate tests."
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+evidence/
+config/local.json
+config/external.json
+config/cloud.json

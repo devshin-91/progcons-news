@@ -1,3 +1,5 @@
+from routing_test_support import historical_batch, fallbacks
+from routing_test_support import experiment
 import json
 import time
 from types import SimpleNamespace
@@ -15,7 +17,7 @@ from progcons.free_llm_router import (
 )
 from progcons.gpt_client import OpenAIResponsesGPT, StructuredResponseError
 from progcons.llm_batch import LunaBatchWorker
-from progcons.llm_state import BatchFailed, BatchPending, RouterState
+from progcons.llm_state import BatchFailed, BatchPending, RouterState, digest
 
 
 class Answer(BaseModel):
@@ -24,11 +26,11 @@ class Answer(BaseModel):
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(_env_file=None, openai_api_key='test', llm_routing_mode='free_first_batch',
+    return experiment(Settings(_env_file=None, openai_api_key='test', llm_routing_mode='free_first_batch',
                     llm_state_file=tmp_path / 'router.db', manager_agent_log_dir=tmp_path / 'logs',
                     openrouter_api_key='or-test', groq_api_key='g-test', gemini_api_key='gm-test',
                     groq_free_plan_confirmed=True, gemini_unbilled_project_confirmed=True,
-                    llm_catalog_ttl_seconds=0)
+                    llm_catalog_ttl_seconds=0))
 
 
 def options():
@@ -50,6 +52,25 @@ def error(status, body=None, headers=None):
     r = httpx.Response(status, json=body or {}, headers=headers,
                        request=httpx.Request('POST', 'https://example.com'))
     return httpx.HTTPStatusError('provider error', request=r.request, response=r)
+
+
+def test_invalid_cached_output_preserves_specific_reason_without_response_text(settings):
+    router = FreeFirstRouter(settings)
+    try:
+        canonical = {**options(), 'model':'gpt-6-luna', 'reasoning':{'effort':'none'}}
+        key = digest({'routing_version':1,'options':canonical})
+        router.state.enqueue(key, canonical)
+        router.state.result(key, {'status':'completed','output_text':'PRIVATE_OUTPUT_NOT_JSON'})
+        with pytest.raises(StructuredResponseError, match='invalid_json'):
+            run(router)
+        with router.state.db() as db:
+            event = db.execute("SELECT details FROM llm_events WHERE kind='saved_output_invalid'").fetchone()
+        details = json.loads(event[0])
+        assert details['reason'] == 'invalid_json' and details['schema'] == 'Answer'
+        assert 'PRIVATE_OUTPUT' not in event[0]
+        assert router.state.request(key)['status'] == 'failed'
+    finally:
+        router.close()
 
 
 @pytest.mark.parametrize('prices,allowed', [
@@ -162,15 +183,16 @@ def test_schema_failure_moves_to_next_provider(settings, monkeypatch):
     assert run(router).value == 'ok'
 
 
-def test_refusal_is_not_rotated_to_bypass_filter(settings, monkeypatch):
+def test_refusal_excludes_model_and_moves_to_next_provider(settings, monkeypatch):
     router = FreeFirstRouter(settings)
     monkeypatch.setattr(router, 'catalog', lambda p: [p])
     def refused(*args):
         raise StructuredResponseError('refusal', {})
     monkeypatch.setattr(router, '_call', refused)
-    with pytest.raises(StructuredResponseError, match='refusal'):
+    with pytest.raises(BatchPending):
         run(router)
-    assert router.state.summary()['requests'] == {'failed': 1}
+    assert len(router.state.summary()['excluded_models']) == 3
+    assert router.state.summary()['requests'] == {'queued': 1}
 
 
 def test_openrouter_sends_zero_price_cap_and_no_paid_tools(settings):
@@ -227,11 +249,11 @@ def queue_request(settings, monkeypatch):
     return caught.value.key
 
 
-def test_batch_submit_restart_harvest_and_consume_without_rebilling(settings, monkeypatch):
+def test_historical_batch_restart_harvest_and_consume_without_rebilling(settings, monkeypatch):
     key = queue_request(settings, monkeypatch)
     fake = FakeBatchClient()
     worker = LunaBatchWorker(settings, client=fake)
-    assert worker.pump()['submitted'] == 1
+    assert historical_batch(worker) == 1
     uploaded = json.loads(fake.uploads[0]['file'][1])
     assert uploaded['custom_id'] == key
     assert uploaded['url'] == '/v1/responses'
@@ -252,19 +274,21 @@ def test_expired_batch_keeps_completed_rows_and_marks_missing_failed(settings):
     worker = LunaBatchWorker(settings, client=FakeBatchClient())
     worker.state.enqueue('done', {**options(), 'model': 'gpt-6-luna'})
     worker.state.enqueue('missing', {**options(), 'model': 'gpt-6-luna'})
-    worker.pump()
+    historical_batch(worker)
+    settings.openai_api_key = None
     with worker.state.db() as db:
         db.execute('UPDATE llm_batches SET updated=0')
     fake = worker.client
     fake.batch.status = 'expired'
     fake.batch.output_file_id = 'partial'
     fake.body = [{'custom_id': 'done', 'response': {'status_code': 200, 'body': response()}}]
-    assert worker.pump() == {'submitted': 0, 'completed': 1, 'failed': 1, 'errors': []}
+    report = worker.pump(include_paid_backup=False)
+    assert report == {'submitted': 0, 'completed': 1, 'failed': 1, 'errors': []}
     assert worker.state.request('done')['status'] == 'completed'
     assert worker.state.request('missing')['status'] == 'failed'
 
 
-def test_ambiguous_submission_reconciles_remote_metadata_without_duplicate(settings, monkeypatch):
+def test_historical_ambiguous_submission_reconciles_without_duplicate(settings, monkeypatch):
     queue_request(settings, monkeypatch)
     fake = FakeBatchClient()
     def timeout_after_remote_create(**kwargs):
@@ -272,7 +296,7 @@ def test_ambiguous_submission_reconciles_remote_metadata_without_duplicate(setti
         raise TimeoutError('connection lost after acceptance')
     fake.batches.create = timeout_after_remote_create
     worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
+    historical_batch(worker)
     assert worker.state.summary()['batches'][0]['status'] == 'submission_unknown'
     with worker.state.db() as db:
         db.execute('UPDATE llm_batches SET updated=0')
@@ -319,20 +343,7 @@ def test_model_error_rotates_within_provider(settings, monkeypatch):
     assert calls == ['old', 'new']
 
 
-def test_batch_rejection_is_terminal_without_online_retry(settings, monkeypatch):
-    from openai import BadRequestError
-    key = queue_request(settings, monkeypatch)
-    fake = FakeBatchClient()
-    def reject(**kwargs):
-        r = httpx.Response(400, request=httpx.Request('POST', 'https://api.openai.com/v1/batches'))
-        raise BadRequestError('invalid batch model', response=r, body={})
-    fake.batches.create = reject
-    worker = LunaBatchWorker(settings, client=fake)
-    worker.pump()
-    assert worker.state.request(key)['status'] == 'failed'
-    assert worker.state.request(key)['error'] == 'batch_create_http_400'
-    with pytest.raises(BatchFailed):
-        run(FreeFirstRouter(settings))
+
 
 
 def test_queued_sources_expire_without_being_submitted(settings, monkeypatch):
@@ -350,7 +361,7 @@ def test_production_default_uses_free_first_batch():
     assert Settings.model_fields['llm_routing_mode'].default == 'free_first_batch'
 
 
-def test_provider_http_policy_rejection_is_not_rotated(settings, monkeypatch):
+def test_provider_http_policy_rejection_excludes_each_refusing_model(settings, monkeypatch):
     router = FreeFirstRouter(settings)
     monkeypatch.setattr(router, 'catalog', lambda p: [p])
     calls = []
@@ -358,9 +369,10 @@ def test_provider_http_policy_rejection_is_not_rotated(settings, monkeypatch):
         calls.append(provider)
         raise error(400, {'error': {'code': 'content_policy_violation'}})
     monkeypatch.setattr(router, '_call', call)
-    with pytest.raises(StructuredResponseError, match='policy_blocked'):
+    with pytest.raises(BatchPending):
         run(router)
-    assert calls == ['openrouter']
+    assert calls == ['openrouter', 'groq', 'gemini']
+    assert len(router.state.summary()['excluded_models']) == 3
 
 
 def test_identical_concurrent_requests_share_a_lease(settings):

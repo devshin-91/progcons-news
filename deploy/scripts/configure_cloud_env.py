@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Create separate operator/app settings once; never print credentials."""
 import os
-from pathlib import Path
 import secrets
+from pathlib import Path
 
 
 def main():
@@ -12,7 +12,7 @@ def main():
         raise SystemExit("STOP: .env or .env.compose exists; nothing overwritten")
 
     template = (root / ".env.example").read_text()
-    admin_password = secrets.token_hex(32)
+    bootstrap_password = secrets.token_hex(32)
     app_password = secrets.token_hex(32)
     app_url = (
         f"postgresql+psycopg://progcons:{app_password}"
@@ -37,7 +37,7 @@ def main():
 
     operator = (
         "POSTGRES_USER=pgbootstrap\n"
-        f"POSTGRES_PASSWORD={admin_password}\n"
+        f"POSTGRES_PASSWORD={bootstrap_password}\n"
         "POSTGRES_DB=progcons\n"
         "POSTGRES_BIND_ADDRESS=127.0.0.1\n"
         "POSTGRES_PORT=5432\n"
@@ -53,6 +53,7 @@ def main():
 
     print("ENV READY: separate pgbootstrap/progcons credentials")
     print("No database initialized; no service started")
+    print("Admin setup is required after API installation: deploy/scripts/configure_cloud_admin.py --apply")
 
 
 if __name__ == "__main__":

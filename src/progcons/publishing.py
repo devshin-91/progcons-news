@@ -155,6 +155,10 @@ def topic_input_state(session: Session, settings: Settings, topic_id: int) -> To
         settings.max_comments_sent_to_gpt_per_topic,
         include_recent=bool(topic and topic.category in ONGOING_ISSUE_CATEGORIES),
     )
+    from .operations_policy import sample
+    sampled = sample(session, settings, topic_id, article_ids)
+    if sampled is not None:
+        comments = sampled
     article_hash, comment_hash = topic_input_hashes(articles, comments)
     return TopicInputState(
         topic_id=topic_id,
@@ -332,8 +336,12 @@ def _publish_artifact(
             artifact_id=artifact_id,
         )
     else:
+        if publication.artifact_id == artifact_id:
+            return
+        previous = session.get(TopicAnalysisArtifact, publication.artifact_id)
         publication.artifact_id = artifact_id
-        publication.published_at = utcnow()
+        if previous is None or previous.status != 'article_ready':
+            publication.published_at = utcnow()
     session.add(publication)
 
 
@@ -508,7 +516,19 @@ def enqueue_latest_release(
             raise NoPublishableTopics("최신 snapshot에 분석할 Topic이 없습니다.")
         family_by_topic, published_families = _family_selection_state(session, all_topics)
         eligible_topics: list[Topic] = []
+        from .analysis_admission import admission_reason, category_cap
         for topic in all_topics:
+            reason = admission_reason(session, settings, topic)
+            if reason:
+                if settings.decision_ledger_enabled:
+                    record_decision(session, settings, entity_type='topic',
+                        entity_key=decision_entity_key('topic', topic.id), topic_id=topic.id,
+                        family_key=family_by_topic.get(topic.id), stage='eligibility',
+                        reason_code='insufficient_related_articles', title=topic.label,
+                        input_hash=decision_input_hash(topic.id, reason), reason_detail=reason,
+                        terminal=False, blocks_collection=False, blocks_analysis=True,
+                        retry_after=utcnow() + timedelta(minutes=60))
+                continue
             comment_count = max_article_comment_count(session, topic.id)
             minimum = settings.publication_comment_minimum(topic.category)
             if minimum <= 0 or (
@@ -535,6 +555,8 @@ def enqueue_latest_release(
                         f"{minimum}개 미달"
                     ),
                 )
+        from .fresh_selection import filter_topics
+        eligible_topics, fresh_duplicates = filter_topics(session, settings, eligible_topics)
         unique_family_topics = _collapse_topic_families(
             session,
             eligible_topics,
@@ -624,7 +646,7 @@ def enqueue_latest_release(
         publishable_topics: list[Topic] = []
         for topic in unpublished_topics:
             count = category_counts.get(topic.category, 0)
-            if count >= settings.published_topics_per_category:
+            if count >= category_cap(settings, topic.category):
                 if settings.decision_ledger_enabled:
                     record_decision(
                         session,
@@ -645,6 +667,8 @@ def enqueue_latest_release(
             publishable_topics.append(topic)
             category_counts[topic.category] = count + 1
         topics = publishable_topics
+        from .operations_policy import admit
+        topics = admit(session, settings, topics)
         before_limit_count = len(topics)
         if limit is not None:
             selected_limit = max(1, limit)
@@ -683,6 +707,7 @@ def enqueue_latest_release(
             "limit": limit,
             "limit_rejected_topics": before_limit_count - len(topics),
             "selected_topics": len(topics),
+            "unchanged_article_evidence_skipped": fresh_duplicates,
             "by_category": {
                 category: {
                     "discovered": total_by_category[category],
@@ -704,11 +729,22 @@ def enqueue_latest_release(
                 f"{settings.min_comments_per_article}개 이상인 이슈가 0개입니다.",
                 selection,
             )
-        states = [topic_input_state(session, settings, topic.id) for topic in topics]
+        from . import frozen_inputs
+        frozen = {}
+        if frozen_inputs.enabled(settings):
+            frozen_inputs.prune(settings)
+            frozen = {topic.id: frozen_inputs.current(session, settings, topic.id) for topic in topics}
+        states = [(frozen_inputs.state(settings, frozen[topic.id]) if frozen else
+                   topic_input_state(session, settings, topic.id)) for topic in topics]
         release_hash = _sha256("|".join(state.input_hash for state in states))
         release = session.scalar(
             select(FeedRelease).where(FeedRelease.release_hash == release_hash)
         )
+        from .fresh_policy import read as fresh_state
+        transition = fresh_state(settings)
+        if release is not None and transition and release.id <= transition.get('release_watermark', -1):
+            selection['historical_release_preserved'] = release.id
+            raise NoPublishableTopics('과거 릴리스와 동일한 입력입니다. 기존 게시와 실행 이력을 보존합니다.', selection)
         if release is None:
             release = FeedRelease(
                 snapshot_at=latest_snapshot,
@@ -754,6 +790,13 @@ def enqueue_latest_release(
                 )
             )
             if job is not None:
+                from .fresh_policy import read as fresh_state
+                transition = fresh_state(settings)
+                if transition and job.release_id in transition.get('retired_releases', []) and job.release_id != release.id:
+                    selection.setdefault('historical_claim_preserved', []).append(job.id)
+                    continue
+                if frozen and job.status not in {'ready', 'excluded'}:
+                    frozen_inputs.save(settings, job.input_hash, frozen[topic.id])
                 job.release_id = release.id
                 stale_before = utcnow() - timedelta(minutes=settings.analysis_job_timeout_minutes)
                 started_at = job.started_at
@@ -783,7 +826,7 @@ def enqueue_latest_release(
 
 
 def claim_next_job(
-    factory: sessionmaker[Session], release_id: int, worker_id: str
+    factory: sessionmaker[Session], release_id: int, worker_id: str, *, job_id: int | None = None, blocked_topic_ids=()
 ) -> JobClaim | None:
     with session_scope(factory) as session:
         statement = (
@@ -792,9 +835,13 @@ def claim_next_job(
                 AnalysisJob.release_id == release_id,
                 AnalysisJob.status == "queued",
             )
-            .order_by(AnalysisJob.id)
+            .order_by(AnalysisJob.attempts, AnalysisJob.id)
             .limit(1)
         )
+        if blocked_topic_ids:
+            statement = statement.where(AnalysisJob.topic_id.not_in(blocked_topic_ids))
+        if job_id is not None:
+            statement = statement.where(AnalysisJob.id == job_id)
         if session.get_bind().dialect.name == "postgresql":
             statement = statement.with_for_update(skip_locked=True)
         job_id = session.scalar(statement)
@@ -1035,6 +1082,8 @@ def run_release_jobs(
     progress: ProgressCallback | None = None,
     generate_overviews: bool = True,
     deadline: float | None = None,
+    job_id: int | None = None,
+    cached_only: bool = False,
 ) -> dict:
     from .rights import require_live_data
 
@@ -1050,6 +1099,7 @@ def run_release_jobs(
                 .where(
                     AnalysisJob.release_id == release_id,
                     AnalysisJob.status == "queued",
+                    *([AnalysisJob.id == job_id] if job_id is not None else []),
                 )
             )
             or 0
@@ -1081,12 +1131,53 @@ def run_release_jobs(
     durations: list[float] = []
     completed_count = 0
     stopped_by_credit = False
+    from .dispatch_policy import DispatchPolicy
+    dispatch_policy = DispatchPolicy(settings, factory=factory)
+    from .completion_policy import enabled as completion_enabled
+    completion_state = dispatch_policy.state
+    if completion_enabled(settings) and completion_state is None:
+        from .llm_state import RouterState
+        completion_state = RouterState(settings)
     while True:
+        dispatch = dispatch_policy.decision({'release_id': release_id})
+        cache_only = (cached_only or (completion_enabled(settings) and not dispatch['allowed']
+                      and dispatch['reason'] == 'cycle_grace_expired'))
+        if cached_only and not dispatch['allowed'] and dispatch['reason'] not in {
+                'cycle_grace_expired', 'operations_issue_call_budget', 'fresh_canary_expired'}:
+            break
+        if not dispatch['allowed'] and not cache_only:
+            emit(progress, 'analysis_deferred', release_id=release_id,
+                 message='회차 grace 종료: 새 분석 호출을 보류하고 완료 결과와 대기 작업을 보존합니다.')
+            break
+        if not cache_only and dispatch.get('until') is not None:
+            cycle_deadline = time.monotonic() + max(0, dispatch['until'] - time.time())
+            deadline = min(deadline, cycle_deadline) if deadline is not None else cycle_deadline
+            workflow.gpt.deadline = deadline
         if deadline is not None and time.monotonic() >= deadline:
+            if settings.llm_routing_mode == 'free_first_batch':
+                from .free_budget import wake_release
+                wake_release(settings, release_id)
             emit(progress, "analysis_deferred", release_id=release_id,
                  message="전체 회차 시간 예산 종료: 완료 분석은 게시하고 미착수 작업은 queued로 보존합니다.")
             break
-        claim = claim_next_job(factory, release_id, worker_id)
+        blocked = dispatch_policy.blocked_topics(release_id)
+        if cache_only:
+            held = dispatch_policy._index().get('held_topics', {})
+            blocked = [int(tid) for tid in held]
+        if completion_enabled(settings):
+            from .completion_policy import focus_job
+            with session_scope(factory) as session:
+                focus = focus_job(list(session.scalars(select(AnalysisJob).where(
+                    AnalysisJob.release_id == release_id,
+                    *([AnalysisJob.id == job_id] if job_id is not None else [])))), state=completion_state)
+                focus_id = focus.id if focus and focus.status == 'queued' else None
+            if focus_id is None:
+                break
+            claim = claim_next_job(factory, release_id, worker_id, job_id=focus_id, blocked_topic_ids=blocked)
+        else:
+            claim = None
+        claim = claim if completion_enabled(settings) else claim_next_job(
+            factory, release_id, worker_id, job_id=job_id, blocked_topic_ids=blocked)
         if claim is None:
             break
         context["index"] = completed_count + 1
@@ -1101,14 +1192,36 @@ def run_release_jobs(
         status = "failed"
         reason: str | None = None
         try:
+            from .analysis_admission import admission_reason
             with session_scope(factory) as session:
-                current_input = topic_input_state(session, settings, claim.topic_id)
+                topic = session.get(Topic, claim.topic_id)
+                held_reason = admission_reason(session, settings, topic) if topic else None
+            if held_reason:
+                with session_scope(factory) as session:
+                    session.execute(update(AnalysisJob).where(AnalysisJob.id == claim.id,
+                        AnalysisJob.status == 'running', AnalysisJob.worker_id == worker_id).values(
+                            status='queued', worker_id=None, started_at=None, finished_at=None,
+                            error='admission_hold:' + held_reason))
+                emit(progress, 'analysis_deferred', release_id=release_id, message=held_reason)
+                break
+            from . import frozen_inputs
+            with session_scope(factory) as session:
+                frozen = frozen_inputs.registered(session, settings, claim)
+                current_input = (frozen_inputs.state(settings, frozen) if frozen is not None else
+                                 topic_input_state(session, settings, claim.topic_id))
             if current_input.input_hash != claim.input_hash:
                 raise InputChangedError(claim, current_input)
-            analysis = workflow.analyze_topic_with_record(
-                claim.topic_id,
-                force=claim.force_recompute,
-            )
+            from .completion_policy import cached_replay
+            from .llm_state import request_context
+            with frozen_inputs.use(frozen), cached_replay(cache_only), request_context(**dispatch_policy.context({'release_id': claim.release_id}),
+                                 job_id=claim.id, input_hash=claim.input_hash):
+                from .article_checkpoint import publish as publish_checkpoint
+                workflow.article_checkpoint = lambda bundle, claim=claim: publish_checkpoint(
+                    factory, settings, claim, worker_id, bundle)
+                analysis = workflow.analyze_topic_with_record(
+                    claim.topic_id,
+                    force=claim.force_recompute,
+                )
             artifact_id = _finish_job(
                 factory,
                 settings,
@@ -1132,28 +1245,43 @@ def run_release_jobs(
                     emit(progress, "cache_refresh_failed", topic_id=claim.topic_id,
                          message=f"게시 완료·즉시 캐시 갱신 실패: {type(exc).__name__}: {exc}")
         except Exception as exc:  # noqa: BLE001 - persist failure for later retry
-            from .llm_state import BatchPending
-            if isinstance(exc, BatchPending):
+            from .llm_state import BatchPending, FreeBudgetDeferred
+            if isinstance(exc, FreeBudgetDeferred):
+                from .free_budget import wake_release
+                wake_release(settings, release_id)
+                with session_scope(factory) as session:
+                    session.execute(update(AnalysisJob).where(
+                        AnalysisJob.id == claim.id, AnalysisJob.status == "running",
+                        AnalysisJob.worker_id == worker_id).values(
+                            status="queued",
+                            error="cached_response_missing:" + exc.key if cached_only else None,
+                            worker_id=None, started_at=None, finished_at=None))
+                status = "queued"
+                reason = ("저장 응답 없음: 새 모델 호출 없이 보류했습니다." if cached_only else
+                          "무료 모델 시도 시간 부족: 다음 처리에서 이어갑니다. Batch 제출 없음.")
+            elif isinstance(exc, BatchPending):
                 with session_scope(factory) as session:
                     session.execute(update(AnalysisJob).where(
                         AnalysisJob.id == claim.id, AnalysisJob.status == "running",
                         AnalysisJob.worker_id == worker_id).values(status="waiting_batch",
                             error="batch_pending:" + exc.key, worker_id=None, finished_at=None))
-                emit(progress, "topic_done", topic_id=claim.topic_id, status="waiting_batch",
-                     message="Luna Batch 결과를 기다립니다. 스케줄러가 완료 후 이어서 처리합니다.")
-                completed_count += 1
-                continue
-            error = f"{type(exc).__name__}: {exc}"
-            _fail_job(factory, settings, claim, worker_id, error)
-            errors[claim.topic_id] = error
-            if getattr(exc, "diagnostics", None):
-                error_details[claim.topic_id] = exc.diagnostics
-            reason = error
+                status = "waiting_batch"
+                from .completion_policy import pending_reason
+                reason = pending_reason(settings, dispatch_policy.state, exc.key)
+            else:
+                error = f"{type(exc).__name__}: {exc}"
+                _fail_job(factory, settings, claim, worker_id, error)
+                errors[claim.topic_id] = error
+                if getattr(exc, "diagnostics", None):
+                    error_details[claim.topic_id] = exc.diagnostics
+                reason = error
         duration = time.monotonic() - started
-        durations.append(duration)
+        if status not in {"waiting_batch", "queued"}:
+            durations.append(duration)
         completed_count += 1
-        average = sum(durations) / len(durations)
-        eta_seconds = average * max(queued_count - completed_count, 0)
+        # Remote Batch latency cannot be estimated from local analysis durations.
+        eta_seconds = (sum(durations) / len(durations) * max(queued_count - completed_count, 0)
+                       if durations and status not in {"waiting_batch", "queued"} else None)
         emit(
             progress,
             "topic_done",
@@ -1165,6 +1293,8 @@ def run_release_jobs(
             duration_seconds=duration,
             eta_seconds=eta_seconds,
         )
+        if status == "queued" or (completion_enabled(settings) and status == 'waiting_batch'):
+            break
         from .credit_recovery import is_credit_failure
         if status == "failed" and is_credit_failure(reason):
             stopped_by_credit = True

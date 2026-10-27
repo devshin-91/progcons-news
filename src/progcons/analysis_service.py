@@ -8,13 +8,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from .analysis_reuse import load_reuse, reuse_key, store_reuse
+from .analysis_reuse import discard_invalid_reuse, load_reuse, reuse_key, store_reuse
 from .analysis_schemas import (
     ArticleAnalysisOutput,
     TopicAnalysisBundle,
     TopicAnalysisOutput,
     VerificationOutput,
 )
+from .batch_stages import defer_stage, stage_budget_exhausted
 from .config import Settings
 from .db import session_scope
 from .eligibility import prioritized_topic_articles
@@ -26,8 +27,10 @@ from .evidence import (
     render_article_input,
     repair_uniquely_mistyped_qualified_evidence,
     topic_evidence_ids,
+    topic_reference_errors,
 )
 from .gpt_client import StructuredGPT
+from .llm_state import BatchPending
 from .models import (
     Article,
     ArticleAnalysisRecord,
@@ -112,6 +115,10 @@ class ArticleAnalysisWorkflow:
         self.progress = progress
 
     def _load_topic(self, topic_id: int) -> tuple[Topic, list[Article]]:
+        from .frozen_inputs import active
+        frozen = active(topic_id)
+        if frozen is not None:
+            return frozen[0], frozen[1]
         with session_scope(self.factory) as session:
             topic = session.get(Topic, topic_id)
             if topic is None:
@@ -178,21 +185,22 @@ class ArticleAnalysisWorkflow:
             return record
 
     def analyze_article(self, article: Article, force: bool = False) -> ArticleWork:
+        from .usage_audit import ContextualGPT
+        gpt = ContextualGPT(self.gpt, article_id=article.id, workflow='article_analysis')
         require_live_data(self.settings)
         evidence = paragraphize(article, max_chars=self.settings.max_article_chars)
+        valid_ids = {item.evidence_id for item in evidence}
         existing = self._cached_article(article)
         if existing and not force:
-            return ArticleWork(
-                article=article,
-                evidence=evidence,
-                analysis=ArticleAnalysisOutput.model_validate_json(existing.result_json),
-                record_id=existing.id,
-            )
+            cached_output = ArticleAnalysisOutput.model_validate_json(existing.result_json)
+            if not article_evidence_ids(cached_output) - valid_ids:
+                return ArticleWork(article, evidence, cached_output, existing.id)
+            emit(self.progress, "analysis_detail", article_id=article.id,
+                 message="현재 근거와 맞지 않는 기사 분석 캐시를 재생성합니다.")
 
-        valid_ids = {item.evidence_id for item in evidence}
         extra_instruction = ""
         for attempt in range(2):
-            output = self.gpt.parse(
+            output = gpt.parse(
                 model=self.settings.openai_extract_model,
                 system_prompt=ARTICLE_SYSTEM_PROMPT + extra_instruction,
                 user_input=render_article_input(article, evidence),
@@ -225,7 +233,13 @@ class ArticleAnalysisWorkflow:
                     ),
                 }
             )
-        return _json({"topic": {"label": topic.label, "category": topic.category}, "articles": article_rows})
+        return _json({"topic": {"label": topic.label, "category": topic.category},
+                      "allowed_evidence_ids": sorted(
+                          qualify(work.article.id, item.evidence_id)
+                          for work in works for item in work.evidence),
+                      "reference_rule": "evidence_id는 허용 목록을 그대로 복사하라. "
+                          "A는 기사 ID이며 Topic ID가 아니다. 기사·문단 번호를 추측하지 마라.",
+                      "articles": article_rows})
 
     def _verify(
         self,
@@ -238,10 +252,11 @@ class ArticleAnalysisWorkflow:
             for item in work.evidence
         }
         used_ids = topic_evidence_ids(topic_output)
-        invalid = used_ids - evidence_map.keys()
-        if invalid:
+        invalid, invalid_articles = topic_reference_errors(topic_output, set(evidence_map))
+        if invalid or invalid_articles:
             raise EvidenceValidationError(
-                f"Topic 분석에 잘못된 evidence ID가 있습니다: {sorted(invalid)}"
+                f"Topic 분석에 잘못된 evidence ID가 있습니다: {sorted(invalid)}; "
+                f"article_id={sorted(invalid_articles)}"
             )
         verifier_input = {
             "statements": _topic_statement_rows(topic_output),
@@ -264,17 +279,28 @@ class ArticleAnalysisWorkflow:
         if not articles:
             raise ValueError(f"topic_id={topic_id}에 연결된 기사가 없습니다.")
         works: list[ArticleWork] = []
+        pending = []
         for index, article in enumerate(articles, start=1):
+            if stage_budget_exhausted(self.gpt, pending):
+                break
             emit(
                 self.progress,
                 "analysis_detail",
                 topic_id=topic_id,
                 message=f"중립 기사 분석 {index}/{len(articles)}: article_id={article.id}",
             )
-            works.append(self.analyze_article(article, force=force))
+            try:
+                works.append(self.analyze_article(article, force=force))
+            except BatchPending as exc:
+                pending.append(exc)
+        defer_stage(self.settings, pending, stage='article_analysis', topic_id=topic_id,
+                    total=len(articles), completed=len(works), progress=self.progress)
         article_set_hash = hashlib.sha256(
             "|".join(f"{work.article.id}:{work.article.content_hash}" for work in works).encode()
         ).hexdigest()
+        valid_topic_ids = {
+            qualify(work.article.id, item.evidence_id) for work in works for item in work.evidence
+        }
 
         with session_scope(self.factory) as session:
             cached = session.scalar(
@@ -285,7 +311,9 @@ class ArticleAnalysisWorkflow:
                     TopicAnalysisRecord.prompt_version == self.settings.analysis_prompt_version,
                 )
             )
-        if cached and not force:
+        cached_output = (TopicAnalysisOutput.model_validate_json(cached.result_json)
+                         if cached and not force else None)
+        if cached_output is not None and not any(topic_reference_errors(cached_output, valid_topic_ids)):
             emit(
                 self.progress,
                 "analysis_detail",
@@ -294,10 +322,13 @@ class ArticleAnalysisWorkflow:
             )
             return TopicAnalysisBundle(
                 topic_id=topic_id,
-                analysis=TopicAnalysisOutput.model_validate_json(cached.result_json),
+                analysis=cached_output,
                 verification=VerificationOutput.model_validate_json(cached.verification_json),
                 article_analysis_ids=[work.record_id for work in works],
             )
+        if cached_output is not None:
+            emit(self.progress, "analysis_detail", topic_id=topic_id,
+                 message="현재 근거와 맞지 않는 이슈 분석 캐시를 재생성합니다.")
 
         input_payload = json.loads(self._topic_input(topic, works))
         reuse = reuse_key("neutral_topic", self.settings, self.gpt,
@@ -307,21 +338,28 @@ class ArticleAnalysisWorkflow:
                           "verify_prompt": VERIFY_SYSTEM_PROMPT,
                           "verify_schema": VerificationOutput.model_json_schema()}, TopicAnalysisOutput)
         saved = None if force else load_reuse(self.factory, reuse, stage="neutral_topic")
+        if saved is not None and any(topic_reference_errors(
+            TopicAnalysisOutput.model_validate(saved["analysis"]), valid_topic_ids,
+        )):
+            discard_invalid_reuse(self.factory, reuse, saved)
+            emit(self.progress, "analysis_detail", topic_id=topic_id,
+                 message="현재 근거와 맞지 않는 공용 분석 캐시를 폐기합니다.")
+            saved = None
         if saved is not None:
             output = TopicAnalysisOutput.model_validate(saved["analysis"])
             verification = VerificationOutput.model_validate(saved["verification"])
             with session_scope(self.factory) as session:
-                session.add(TopicAnalysisRecord(topic_id=topic_id, article_set_hash=article_set_hash,
+                record = session.get(TopicAnalysisRecord, cached.id) if cached else TopicAnalysisRecord(
+                    topic_id=topic_id, article_set_hash=article_set_hash,
                     model=self.settings.openai_synthesis_model,
-                    prompt_version=self.settings.analysis_prompt_version,
-                    status="success" if verification.overall_status == "pass" else "review",
-                    result_json=output.model_dump_json(), verification_json=verification.model_dump_json()))
+                    prompt_version=self.settings.analysis_prompt_version)
+                record.status = "success" if verification.overall_status == "pass" else "review"
+                record.result_json = output.model_dump_json()
+                record.verification_json = verification.model_dump_json()
+                session.add(record)
             return TopicAnalysisBundle(topic_id=topic_id, analysis=output, verification=verification,
                                       article_analysis_ids=[work.record_id for work in works])
 
-        valid_topic_ids = {
-            qualify(work.article.id, item.evidence_id) for work in works for item in work.evidence
-        }
         extra_instruction = ""
         emit(
             self.progress,
@@ -353,16 +391,25 @@ class ArticleAnalysisWorkflow:
                         )
                     ),
                 )
-            invalid = topic_evidence_ids(output) - valid_topic_ids
-            if not invalid:
+            invalid, invalid_articles = topic_reference_errors(output, valid_topic_ids)
+            if not invalid and not invalid_articles:
                 break
+            emit(self.progress, "analysis_detail", topic_id=topic_id,
+                 invalid_evidence_ids=sorted(invalid), invalid_article_ids=sorted(invalid_articles),
+                 message="근거 참조 불일치: 허용 ID를 명시해 종합 분석을 최대 1회 재시도합니다."
+                         if attempt == 0 else "근거 참조 재시도 실패: 이 이슈의 게시를 보류합니다.")
             extra_instruction = (
                 "\n이전 결과에 존재하지 않는 evidence_id가 포함됐다. "
-                "입력의 A<article_id>:P### ID만 사용하라."
+                f"잘못된 evidence_id={sorted(invalid)}, article_id={sorted(invalid_articles)}. "
+                f"허용 evidence_id={sorted(valid_topic_ids)}. "
+                "source_differences의 article_id도 해당 근거의 A 뒤 기사 번호와 일치해야 한다. "
+                "근거를 찾을 수 없는 주장은 생성하지 마라."
             )
         else:
             raise EvidenceValidationError(
-                f"Topic 분석에 잘못된 evidence ID가 있습니다: {sorted(invalid)}"
+                f"Topic 분석에 잘못된 evidence ID가 있습니다: {sorted(invalid)}; "
+                f"topic_id={topic_id}, article_id={sorted(invalid_articles)} "
+                "(종합 분석 재시도 1회 소진)"
             )
         if verify:
             emit(

@@ -1,0 +1,90 @@
+{
+  "base_url": "http://127.0.0.1:34025",
+  "requests": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/ready",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/admin",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/admin/",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/admin/status",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/admin/heartbeat",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/admin",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/admin/",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/admin/status",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/admin/heartbeat",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/%61dmin",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api//admin/status",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/./admin/heartbeat",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "path": "/api/admin%2fstatus",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

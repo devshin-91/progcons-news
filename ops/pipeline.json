@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "install": ["preflight", "venv", "configure", "images", "data", "database", "api-install", "api-start", "http-bootstrap", "tls", "admin", "verify"],
+    "verify": ["verify"],
+    "diagnose": ["diagnose"],
+    "backup": ["backup"],
+    "providers": ["providers"],
+    "secrets": ["secrets"],
+    "start": ["start", "verify"],
+    "stop": ["stop"],
+    "restart": ["restart", "verify"],
+    "status": ["status"],
+    "logs": ["logs"],
+    "security": ["security"],
+    "evidence": ["evidence"],
+    "handoff": ["handoff"],
+    "resume-collection": ["resume-collection"],
+    "resume-analysis": ["resume-analysis"],
+    "admin": ["admin"],
+    "tls": ["tls", "verify"]
+  },
+  "timeouts": {
+    "preflight": 30, "venv": 900, "configure": 30,
+    "images": 1800, "data": 240, "database": 900,
+    "api-install": 300, "api-start": 60, "http-bootstrap": 90,
+    "tls": 900, "admin": 600, "verify": 90,
+    "diagnose": 60, "backup": 900, "providers": 300,
+    "secrets": 900, "start": 180, "stop": 180,
+    "restart": 240, "status": 45, "logs": 45, "security": 90,
+    "evidence": 120, "handoff": 60, "resume-collection": 150, "resume-analysis": 150
+  }
+}

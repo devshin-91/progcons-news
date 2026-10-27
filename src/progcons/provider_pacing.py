@@ -51,7 +51,7 @@ def _change(settings, provider, *, cooldown=None):
         connection.close()
 
 
-def wait_for_provider(settings, url):
+def wait_for_provider(settings, url, *, deadline=None):
     """Wait for permission and return its recorded wall-clock timestamp.
 
     A caller can be descheduled after the commit, so return the admission
@@ -62,6 +62,8 @@ def wait_for_provider(settings, url):
         return
     started = time.monotonic()
     until = started + 120
+    if deadline is not None:
+        until = min(until, deadline)
     logged = False
     while True:
         delay, admitted_at = _change(settings, provider)
@@ -69,7 +71,7 @@ def wait_for_provider(settings, url):
             return admitted_at
         remaining = until - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError(f"{provider} HTTP 공유 요청 간격·쿨다운 대기 120초 초과")
+            raise TimeoutError(f"{provider} HTTP 공유 요청 간격·쿨다운 대기 한도 초과")
         if not logged:
             log_runtime_event("provider_wait", provider=provider, wait_seconds=round(delay, 3),
                               message="뉴스 제공처 공통 요청 간격 대기")

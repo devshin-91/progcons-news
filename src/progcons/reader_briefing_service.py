@@ -10,6 +10,8 @@ from sqlalchemy import select
 from .analysis_schemas import EditionBriefing, ReaderBriefing, TopicOpinionBundle
 from .briefing import CATEGORY_LABELS, build_editions, edition_fingerprint
 from .db import advisory_lock, session_scope
+from .editorial_queue import editorial_parse
+from .llm_state import BatchPending
 from .models import (
     EditionReaderBriefing,
     FeedRelease,
@@ -118,7 +120,7 @@ def rewrite_published_briefings(factory, settings, gpt, day: date, *, force=Fals
     return result
 
 
-def generate_day_overviews(factory, settings, gpt, day, *, progress=None, categories=None, main=True):
+def generate_day_overviews(factory, settings, gpt, day, *, progress=None, categories=None, main=True, as_of=None):
     from .runtime_logs import require_manager_editor
     if settings.category_agents_enabled:
         require_manager_editor()
@@ -126,16 +128,16 @@ def generate_day_overviews(factory, settings, gpt, day, *, progress=None, catego
         if not acquired:
             return {"generated": 0, "failed": 0, "errors": [], "status": "busy"}
         return _generate_day_overviews(factory, settings, gpt, day, progress=progress,
-                                       categories=categories, main=main)
+                                       categories=categories, main=main, as_of=as_of)
 
 
-def _generate_day_overviews(factory, settings, gpt, day, *, progress=None, categories=None, main=True):
+def _generate_day_overviews(factory, settings, gpt, day, *, progress=None, categories=None, main=True, as_of=None):
     # Imports stay local: feed readers reuse the saved-copy lookup above.
     from .feed_service import home_payload
 
     start = datetime.combine(day, time.min, ZoneInfo(settings.feed_timezone)).astimezone(UTC)
     with session_scope(factory) as session:
-        home = home_payload(session, settings, briefing_date=day)
+        home = home_payload(session, settings, briefing_date=day, now=as_of)
     rows = [row for category in home["all_categories"].values() for row in category]
     editions = build_editions(rows, day, settings.feed_timezone, now=start + timedelta(days=1))
     result = {"generated": 0, "failed": 0, "errors": []}
@@ -168,7 +170,9 @@ def _generate_day_overviews(factory, settings, gpt, day, *, progress=None, categ
         if progress:
             progress(f"통합 브리핑 작성: {label} ({len(issues)}개 이슈)")
         try:
-            output = gpt.parse(
+            output = editorial_parse(gpt, settings, kind='overview',
+                payload={'fingerprint': fingerprint, 'topic_ids': [r['topic_id'] for r in issues],
+                         'model': editor_model, 'slot': slot, 'day': day.isoformat()},
                 model=editor_model,
                 system_prompt="""당신은 뉴스 브리핑 편집자다. 아래 저장된 최신 분석의 범위 안에서
 여러 이슈를 2~3개의 자연스러운 문장, 500자 이내의 한 문단으로 종합하라.
@@ -189,6 +193,9 @@ source_topic_ids에는 사용한 이슈의 topic_id만 넣어라. 출력은 한�
                         result_json=output.model_dump_json(), model=editor_model))
             result["generated"] += 1
             completed_inputs[input_signature] = output.model_dump_json()
+        except BatchPending as exc:
+            result['waiting'] = result.get('waiting', 0) + 1
+            result.setdefault('pending', []).append({'slot': slot, 'request_key': exc.key})
         except Exception as exc:  # noqa: BLE001 - editorial failures must not undo publication
             result["failed"] += 1
             result["errors"].append({"slot": slot, "reason": str(exc)})

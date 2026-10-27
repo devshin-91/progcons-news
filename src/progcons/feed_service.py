@@ -453,7 +453,7 @@ def home_payload(
         selected_day, settings.feed_timezone, now=current, manager_only=settings.category_agents_enabled and ready_only)
     keys = {key: edition_fingerprint(edition["top_issues"])
             for key, edition in editions.items() if len(edition["top_issues"]) >= 2
-            and not edition.get("manager_cycle_id")}
+            and not edition.get("manager_cycle_id") and not edition.get("main_snapshot_id")}
     category_keys = {(key, category): edition_fingerprint(rows)
                      for key, edition in editions.items()
                      for category, rows in edition["categories"].items() if len(rows) >= 2}
@@ -480,7 +480,8 @@ def home_payload(
     } for category, rows in all_categories.items()}
     main_rows = feed[:top_limit]
     if any(edition.get("managed") for edition in editions.values()):
-        published_editions = [edition for edition in editions.values() if edition.get("manager_cycle_id")]
+        published_editions = [edition for edition in editions.values()
+                              if edition.get("manager_cycle_id") or edition.get("main_snapshot_id")]
         main_rows = max(published_editions, key=lambda e: _aware_utc(e["updated_at"]))["top_issues"][:top_limit] if published_editions else []
     return {
         "briefings": editions,

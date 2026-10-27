@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Install the v17 bundle; back up SQLite, link v16 requests, never mass-retry jobs."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+
+def run(command, *, cwd=None):
+    subprocess.run(command, cwd=cwd, check=True, timeout=180)
+
+
+def plan(root, bundle, restart=False):
+    python = str(root / 'venv/bin/python')
+    steps = [
+        ('stop_workers', ['sudo', 'python3', str(bundle / 'deploy/scripts/pause_cloud_workers.py'), '--root', str(root)]),
+        ('ensure_idle', [python, str(bundle / 'deploy/scripts/check_scheduler_exclusive.py')]),
+        ('install_files', [python, str(bundle / 'deploy/scripts/install_provider_patch.py'), '--root', str(root)]),
+        ('migrate_context', [python, str(root / 'deploy/scripts/migrate_request_context.py'), '--apply']),
+        ('compile', [python, '-m', 'compileall', '-q', str(root / 'src/progcons')]),
+        ('refresh_status', [python, str(root / 'deploy/scripts/refresh_admin_status.py')]),
+    ]
+    if restart:
+        steps += [('restart_api', ['sudo', 'systemctl', 'restart', 'progcons-api.service']),
+                  ('start_schedule', ['sudo', python, str(root / 'deploy/scripts/start_cloud_schedule.py')])]
+    return steps
+
+
+def sqlite_backup(root, python, destination):
+    # Use the target environment's exact Settings resolution, without exposing keys.
+    code = """from pathlib import Path
+import sqlite3, sys
+sys.path.insert(0, str(Path.cwd()/'deploy/diagnostics'))
+from batchcheck.common import load_environment
+settings=load_environment(Path.cwd(),require_openai=False)
+source=Path(settings.llm_state_file)
+if source.is_file():
+    with sqlite3.connect(source.as_uri()+'?mode=ro', uri=True) as src:
+        with sqlite3.connect(sys.argv[1]) as dst: src.backup(dst)
+    Path(sys.argv[1]).chmod(0o600)
+else:
+    print('No existing routing database; schema will be initialized on startup.')
+"""
+    run([python, '-c', code, str(destination)], cwd=root)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, default=Path('/home/ubuntu/progcons-news-cloud'))
+    parser.add_argument('--bundle', type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--restart', action='store_true', help='restart API and scheduler after a successful install')
+    args = parser.parse_args()
+    root, bundle = args.root.resolve(), args.bundle.resolve()
+    steps = plan(root, bundle, args.restart)
+    if not args.apply:
+        print(json.dumps({'mode': 'plan', 'steps': [n for n, _ in steps],
+                          'sqlite_backup': True, 'root': str(root), 'selected_failure_recovery': 'separate_explicit_command'}, indent=2))
+        return 0
+    os.umask(0o077)
+    if not (root / 'venv/bin/python').is_file():
+        parser.error('target venv/bin/python is required')
+    manifest = json.loads((bundle / 'deploy/diagnostics/manifest.json').read_text())
+    if manifest.get('version') != 17:
+        parser.error('--bundle must contain v17')
+    directory = root / 'logs/provider-v17' / datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ')
+    directory.mkdir(parents=True, mode=0o700)
+    report = {'status': 'running', 'completed': [], 'root': str(root), 'workers_restarted': False}
+    path = directory / 'apply-report.json'
+    path.write_text(json.dumps(report, indent=2))
+    try:
+        for name, command in steps:
+            print(name, flush=True)
+            run(command, cwd=root)
+            if name == 'ensure_idle':
+                sqlite_backup(root, str(root / 'venv/bin/python'), directory / 'routing-before.sqlite3')
+            report['completed'].append(name)
+            path.write_text(json.dumps(report, indent=2))
+        report.update(status='installed', workers_restarted=args.restart,
+                      live_full_cycle_verified=False, selected_jobs_recovered=0)
+        path.write_text(json.dumps(report, indent=2))
+        print(path)
+    except Exception as exc:  # noqa: BLE001 - abort install and retain report
+        report.update(status='failed', error_type=type(exc).__name__)
+        path.write_text(json.dumps(report, indent=2))
+        print('Installation stopped; inspect ' + str(path), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

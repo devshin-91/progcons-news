@@ -22,8 +22,11 @@ from .usage_audit import write_usage
 
 
 def configured(settings):
-    return settings.llm_paid_backup_enabled and bool(
-        settings.anthropic_api_key or settings.gemini_paid_api_key)
+    from .model_routing_policy import providers
+    credentials = {'openai_direct':settings.openai_api_key,
+                   'anthropic':settings.anthropic_api_key, 'gemini_paid':settings.gemini_paid_api_key}
+    # Luna is primary, independent of the historical backup master flag.
+    return any(credentials[p] for p in providers(settings))
 
 
 def luna_scope(settings):
@@ -71,11 +74,8 @@ def claude_schema(value):
 def validate_result(response, options):
     value = json.loads(response['output_text'])
     Draft202012Validator(options['text']['format']['schema']).validate(value)
-    if options['text']['format']['name'] in {'CommentBatchAnalysisOutput', 'ResearchCommentBatchAnalysisOutput'}:
-        expected = [c['comment_id'] for c in json.loads(options['input'][1]['content'])['comments']]
-        returned = [c['comment_id'] for c in value['results']]
-        if len(expected) != len(set(expected)) or len(returned) != len(expected) or set(returned) != set(expected):
-            raise StructuredResponseError('comment_id_mismatch', {})
+    from .comment_contract import validate
+    validate(response, options)
     return response
 
 
@@ -110,10 +110,18 @@ class PaidBackupWorker:
         if self._owns_http:
             self.http.close()
 
+    def _route_event(self, kind, key, **details):
+        self.state.event(kind, key=key, **details)
+        from .analysis_live import call
+        call(self.settings, kind, key, **details)
+
     def _credentials(self, provider):
+        if provider == 'openai_direct':
+            return self.settings.openai_api_key, 'gpt-6-luna'
         if provider == 'anthropic':
             return self.settings.anthropic_api_key, self.settings.llm_anthropic_backup_model
-        return self.settings.gemini_paid_api_key, self.settings.llm_gemini_paid_backup_model
+        from .paid_model_gate import model
+        return self.settings.gemini_paid_api_key, model(self.settings, self.state)
 
     def _scope(self, provider):
         key, _ = self._credentials(provider)
@@ -121,6 +129,8 @@ class PaidBackupWorker:
 
     def _preflight(self, provider, model, timeout):
         key, _ = self._credentials(provider)
+        if provider == 'openai_direct':
+            return
         if provider == 'anthropic':
             if not re.fullmatch(r'claude-haiku-[a-z0-9.-]+', model):
                 raise ValueError('Only the Haiku model line is allowed')
@@ -144,8 +154,38 @@ class PaidBackupWorker:
         self.state.set(cache, time.time() + self.settings.llm_catalog_ttl_seconds)
 
     def _call(self, provider, model, options, timeout):
+        from .comment_contract import transport
+        options = transport(options, enums=provider != 'gemini_paid')
         key, _ = self._credentials(provider)
         maximum = min(options['max_output_tokens'], self.settings.llm_paid_backup_max_output_tokens)
+        if provider == 'openai_direct':
+            # Fixed official endpoint, no SDK retries, same durable paid-attempt reservation.
+            body = {**options, 'model': model, 'max_output_tokens': maximum, 'store': False}
+            response = self.http.post('https://api.openai.com/v1/responses', json=body,
+                headers={'Authorization': 'Bearer ' + key}, timeout=timeout)
+            response.raise_for_status()
+            data = response.json()
+            if data.get('status') != 'completed':
+                usage = data.get('usage') or {}
+                raise StructuredResponseError('max_output_tokens' if
+                    (data.get('incomplete_details') or {}).get('reason') == 'max_output_tokens'
+                    else 'missing_output', {'usage':{'input':usage.get('input_tokens'),
+                        'output':usage.get('output_tokens'), 'total':usage.get('total_tokens'),
+                        'reasoning':(usage.get('output_tokens_details') or {}).get('reasoning_tokens')}})
+            all_chunks = [part for item in data.get('output', []) for part in item.get('content', [])]
+            if any(part.get('type') == 'refusal' for part in all_chunks):
+                raise StructuredResponseError('refusal', {})
+            chunks = [part for item in data.get('output', [])
+                      if item.get('type', 'message') == 'message'
+                      and item.get('phase') in {None, 'final_answer'}
+                      for part in item.get('content', [])]
+            text = ''.join(part.get('text', '') for part in chunks if part.get('type') == 'output_text')
+            if not data.get('output'):
+                text = data.get('output_text') or ''
+            if not text:
+                raise StructuredResponseError('missing_output', {})
+            data['output_text'] = text
+            return data
         system, user = options['input'][0]['content'], options['input'][1]['content']
         shape = options['text']['format']['schema']
         if provider == 'anthropic':
@@ -167,15 +207,39 @@ class PaidBackupWorker:
         response.raise_for_status()
         return _gemini_response(response.json())
 
-    def _reserve(self, key, provider, model):
+    def _reserve(self, key, provider, model, *, tick_deadline=None):
+        from .dispatch_policy import DispatchPolicy
+        policy = DispatchPolicy(self.settings, self.state)
+        from .paid_call_window import note, timeout
+        seconds,reason = timeout(self.settings,policy.for_key(key),tick_deadline=tick_deadline)
+        if seconds is None:
+            note(self.settings,self.state,key,reason)
+            return None
+        context = policy.metadata(key)
         now = time.time()
         today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         with self.state.db() as db:
             db.execute('BEGIN IMMEDIATE')
+            from .operations_policy import issue_budget_blocked
+            if issue_budget_blocked(self.settings, self.state, context, db):
+                return None
+            row = db.execute('SELECT status,result,group_id FROM llm_requests WHERE key=?', (key,)).fetchone()
+            if not row or row['status'] != 'backup_queued' or row['result'] is not None:
+                return False
+            group = db.execute('SELECT status FROM llm_batches WHERE id=?', (row['group_id'],)).fetchone()
+            if group and group[0] not in {'completed', 'failed', 'expired', 'cancelled'}:
+                return None
             if db.execute('SELECT 1 FROM llm_paid_attempts WHERE request_key=? AND provider=?', (key, provider)).fetchone():
                 return False
             count = db.execute('SELECT count(*) FROM llm_paid_attempts WHERE started>=?', (today,)).fetchone()[0]
-            if count >= self.settings.llm_paid_backup_daily_request_limit:
+            from .paid_budget_policy import unlimited
+            if not unlimited(db) and count >= self.settings.llm_paid_backup_daily_request_limit:
+                return None
+            seconds,reason = timeout(self.settings,policy.for_key(key),tick_deadline=tick_deadline)
+            if seconds is None:
+                return None
+            from .fresh_policy import reserve_paid
+            if not reserve_paid(db, context):
                 return None
             db.execute("INSERT INTO llm_paid_attempts (request_key,provider,model,status,started) VALUES (?,?,?,'running',?)",
                        (key, provider, model, now))
@@ -190,13 +254,40 @@ class PaidBackupWorker:
         result = {'completed': 0, 'failed': 0, 'deferred': 0, 'unknown': 0}
         if not configured(self.settings):
             return result
-        deadline = time.monotonic() + self.settings.llm_paid_backup_tick_seconds
+        from .operations_policy import current, fair_order
+        operations = current(self.settings, self.state)
+        seconds = min(self.settings.llm_paid_backup_tick_seconds, operations['paid_tick_seconds']) if operations else self.settings.llm_paid_backup_tick_seconds
+        limit = operations['paid_jobs_per_tick'] if operations else self.settings.llm_paid_backup_jobs_per_tick
+        deadline = time.monotonic() + seconds
+        from .fresh_policy import read as fresh_state
+        from .fresh_policy import request_filter
+        suffix, scope_args = request_filter(fresh_state(self.settings, self.state))
         with self.state.db() as db:
             # A killed worker could have sent a paid request before saving its result.
             db.execute("UPDATE llm_requests SET status='backup_unknown',error='paid_outcome_unknown' "
-                       "WHERE status='backup_queued' AND key IN (SELECT request_key FROM llm_paid_attempts WHERE status='running')")
+                       "WHERE status='backup_queued' AND key IN (SELECT request_key FROM llm_paid_attempts WHERE status='running')"+suffix, scope_args)
             jobs = [dict(row) for row in db.execute("SELECT * FROM llm_requests WHERE status='backup_queued' "
-                'ORDER BY updated LIMIT ?', (self.settings.llm_paid_backup_jobs_per_tick,))]
+                'ORDER BY updated')]
+        from .completion_policy import enabled, paid_budget
+        if enabled(self.settings):
+            budget = paid_budget(self.settings, self.state)
+            result['budget'] = budget
+            self.state.set('paid_budget_status_v28', budget)
+            if budget['blocked']:
+                result['blocked_reason'] = 'paid_daily_limit'
+                result['deferred'] = len(jobs)
+                marker = 'paid_budget_held_v28:' + budget['resets_at']
+                if self.state.get(marker) != budget['limit']:
+                    self.state.set(marker, budget['limit'])
+                    self.state.event('paid_budget_held', **budget)
+                return result
+        from .dispatch_policy import DispatchPolicy
+        policy = DispatchPolicy(self.settings, self.state)
+        jobs = policy.select(jobs)
+        if operations:
+            jobs = fair_order(self.state, jobs, policy.metadata)
+            self.state.set('operations_fair_turn_v38', self.state.get('operations_fair_turn_v38', 0)+1)
+        jobs = jobs[:limit]
         for row in jobs:
             if time.monotonic() >= deadline:
                 break
@@ -210,50 +301,93 @@ class PaidBackupWorker:
                 self.state.fail(key, 'paid_tools_disabled')
                 result['failed'] += 1
                 continue
+            from .comment_contract import input_ids
+            try:
+                input_ids(options)
+            except StructuredResponseError as exc:
+                self.state.fail(key, exc.reason)
+                from .comment_contract import ID_FIELDS
+                self.state.event('paid_attempt_failed', key=key, reason=exc.reason,
+                    **{k:v for k,v in exc.diagnostics.items() if k in ID_FIELDS})
+                result['failed'] += 1
+                continue
             finished = False
             deferred = False
-            for provider in ('anthropic', 'gemini_paid'):
-                if time.monotonic() + 1 >= deadline:
+            from .model_routing_policy import providers as ordered_providers
+            providers = ordered_providers(self.settings)
+            for provider in providers:
+                from .paid_call_window import note
+                from .paid_call_window import timeout as call_timeout
+                timeout,held_reason = call_timeout(self.settings,policy.for_key(key),tick_deadline=deadline)
+                if timeout is None:
+                    note(self.settings,self.state,key,held_reason)
                     deferred = True
                     break
                 api_key, model = self._credentials(provider)
-                if not api_key:
+                if not api_key or self.state.model_excluded('openai' if provider == 'openai_direct' else provider, model):
+                    self._route_event('paid_provider_skipped', key, provider=provider, model=model,
+                        reason='api_key_missing' if not api_key else 'model_excluded')
                     continue
                 with self.state.db() as db:
                     previous = db.execute('SELECT status FROM llm_paid_attempts WHERE request_key=? AND provider=?',
                                           (key, provider)).fetchone()
                 if previous:
+                    self._route_event('paid_provider_skipped', key, provider=provider, model=model,
+                        reason='provider_already_attempted')
                     continue
                 if self.state.get('cool:' + self._scope(provider), 0) > time.time():
+                    self._route_event('paid_provider_skipped', key, provider=provider, model=model,
+                        reason='availability_cooldown')
                     deferred = True
                     continue
-                timeout = min(self.settings.llm_paid_backup_timeout_seconds, deadline - time.monotonic())
                 try:
                     self._preflight(provider, model, timeout)
                 except (httpx.HTTPError, ValueError, TypeError) as exc:
                     self.state.cooldown(self._scope(provider), None, 60)
+                    self._route_event('paid_provider_skipped', key, provider=provider, model=model,
+                        reason='model_preflight_unavailable', error_type=type(exc).__name__,
+                        http_status=getattr(getattr(exc, 'response', None), 'status_code', None))
                     log_runtime_event('llm_paid_preflight_unavailable', provider=provider, model=model,
                                       error_type=type(exc).__name__)
                     if isinstance(exc, httpx.TransportError) or availability_error(
                             None, getattr(getattr(exc, 'response', None), 'status_code', None)):
                         deferred = True
                     continue
-                if time.monotonic() + 1 >= deadline:
+                decision = policy.for_key(key)
+                timeout,held_reason = call_timeout(self.settings,decision,tick_deadline=deadline)
+                if timeout is None:
+                    note(self.settings,self.state,key,held_reason)
                     deferred = True
                     break
-                timeout = min(self.settings.llm_paid_backup_timeout_seconds, deadline - time.monotonic())
-                reserved = self._reserve(key, provider, model)
+                if self.state.model_excluded('openai' if provider == 'openai_direct' else provider, model):
+                    continue
+                from .output_budget import bind, comment_rows
+                call_options = bind(self.state, key, provider, self.settings, options)
+                reserved = self._reserve(key, provider, model, tick_deadline=deadline)
                 if reserved is None:
                     deferred = True
                     break
                 if not reserved:
                     continue
+                self._route_event('paid_provider_selected', key, provider=provider, model=model,
+                    reason='luna_primary' if provider == 'openai_direct' else 'paid_availability_fallback')
+                self.state.set('paid_admission_hold_v39:'+key,None)
                 diagnostics = {'call_id': uuid.uuid4().hex, 'model': model, 'provider': provider,
                     'billing_mode': 'paid_backup', 'schema': options['text']['format']['name'],
-                    'api_called': True, 'started_at': datetime.now(UTC).isoformat()}
+                    'api_called': True, 'started_at': datetime.now(UTC).isoformat(),
+                    'output_limit':call_options['max_output_tokens'],
+                    'comment_count':len(comment_rows(options) or [])}
+                diagnostics.update(request_key=key, **{k:v for k,v in policy.metadata(key).items()
+                    if k in {'cycle_id','release_id','topic_id','job_id','input_hash','category','workflow','workload'}})
+                self.state.event('paid_output_budget', key=key, provider=provider, model=model,
+                    token_limit=call_options['max_output_tokens'],
+                    count=diagnostics['comment_count'])
+                from .analysis_live import call as live_call
+                live_call(self.settings,'paid_started',key,provider=provider,model=model,
+                          output_limit=diagnostics['output_limit'],comment_count=diagnostics['comment_count'])
                 started = time.monotonic()
                 try:
-                    response = self._call(provider, model, options, timeout)
+                    response = self._call(provider, model, call_options, timeout)
                     usage = response.get('usage') or {}
                     diagnostics['usage'] = {'input': usage.get('input_tokens'), 'output': usage.get('output_tokens'),
                         'total': usage.get('total_tokens'),
@@ -269,8 +403,31 @@ class PaidBackupWorker:
                     result['completed'] += 1
                 except (httpx.HTTPError, StructuredResponseError, ValidationError, ValueError, KeyError, TypeError) as exc:
                     code = getattr(exc, 'reason', type(exc).__name__)
+                    failure_usage = (getattr(exc, 'diagnostics', None) or {}).get('usage')
+                    if isinstance(failure_usage, dict):
+                        diagnostics['usage'] = failure_usage
+                    if code == 'max_output_tokens':
+                        self.state.event('paid_output_truncated', key=key, provider=provider,
+                            model=model, token_limit=call_options['max_output_tokens'],
+                            count=diagnostics['comment_count'])
                     status = getattr(getattr(exc, 'response', None), 'status_code', None)
                     diagnostics.update(reason=code, http_status=status)
+                    contract = {k:v for k,v in (getattr(exc, 'diagnostics', None) or {}).items()
+                        if k in {'expected_ids','returned_ids','missing_ids','unexpected_ids','duplicate_ids'}}
+                    if isinstance(exc, httpx.HTTPStatusError):
+                        try:
+                            payload = exc.response.json().get('error') or {}
+                            value = str(payload.get('status') or payload.get('type') or payload.get('code') or '')
+                            if re.fullmatch(r'[\w.-]{1,120}', value):
+                                diagnostics['provider_error_code'] = value
+                        except (ValueError, AttributeError):
+                            pass
+                    request_id = getattr(getattr(exc, 'response', None), 'headers', {}).get('request-id')
+                    if request_id and re.fullmatch(r'[\w-]{1,120}', request_id):
+                        diagnostics['request_id'] = request_id
+                    self.state.event('paid_attempt_failed', key=key, provider=provider, model=model,
+                        reason=code, http_status=status, provider_error_code=diagnostics.get('provider_error_code'),
+                        request_id=diagnostics.get('request_id'), **contract)
                     # Connect failures are safe to fail over; write/read timeouts are ambiguous.
                     ambiguous = isinstance(exc, httpx.TransportError) and not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))
                     blocked = isinstance(exc, StructuredResponseError) and exc.reason in {'refusal', 'policy_blocked', 'content_filter'}
@@ -278,7 +435,7 @@ class PaidBackupWorker:
                         try:
                             error = exc.response.json().get('error') or {}
                             error_code = str(error.get('type') or error.get('code') or '').lower()
-                            blocked = blocked or error_code in {'content_policy_violation', 'content_filter', 'invalid_prompt', 'safety'}
+                            blocked = blocked or error_code in {'content_policy_violation', 'content_filter', 'safety'}
                         except (ValueError, AttributeError):
                             pass
                     self._attempt_done(key, provider, 'unknown' if ambiguous else 'failed', code)
@@ -288,23 +445,47 @@ class PaidBackupWorker:
                         finished = True
                         result['unknown'] += 1
                     elif blocked:
-                        self.state.fail(key, 'policy_blocked')
-                        finished = True
+                        self.state.exclude_model('openai' if provider == 'openai_direct' else provider, model, 'policy_blocked')
+                        self.state.fail(key, code)
                         result['failed'] += 1
-                    elif status in {401, 402, 403, 429, 500, 502, 503, 504, 529} or isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+                        finished = True
+                    elif status in {401, 402, 403, 404, 429, 500, 502, 503, 504, 529} or isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
                         self.state.cooldown(self._scope(provider), None, 60)
+                    else:
+                        # A schema/content failure is not provider unavailability.
+                        # Keep normal output-recovery handling, without switching
+                        # providers under the guise of an outage.
+                        self.state.fail(key, 'comment_id_mismatch' if code == 'comment_id_mismatch' else
+                            'max_output_tokens' if code == 'max_output_tokens' else 'invalid_paid_output')
+                        result['failed'] += 1
+                        finished = True
                 finally:
                     diagnostics.update(finished_at=datetime.now(UTC).isoformat(),
                                        duration_seconds=round(time.monotonic() - started, 6))
                     write_usage(self.settings, diagnostics, success=finished and not diagnostics.get('reason'))
                     log_runtime_event('llm_paid_backup', provider=provider, model=model, request_key=key,
-                                      success=finished and not diagnostics.get('reason'), reason=diagnostics.get('reason'))
+                                      success=finished and not diagnostics.get('reason'), reason=diagnostics.get('reason'),
+                                      output_limit=diagnostics['output_limit'], comment_count=diagnostics['comment_count'])
+                    live_call(self.settings,'paid_result',key,provider=provider,model=model,
+                        output_limit=diagnostics['output_limit'],comment_count=diagnostics['comment_count'],
+                        success=bool(finished and not diagnostics.get('reason')), reason=diagnostics.get('reason'),
+                        http_status=diagnostics.get('http_status'), provider_error_code=diagnostics.get('provider_error_code'),
+                        duration_seconds=diagnostics['duration_seconds'])
                 if finished:
                     break
             if not finished:
                 if deferred:
                     result['deferred'] += 1
                 else:
-                    self.state.fail(key, 'paid_backups_unavailable')
+                    with self.state.db() as db:
+                        truncated = db.execute("SELECT 1 FROM llm_paid_attempts WHERE request_key=? "
+                                               "AND status='failed' AND error='max_output_tokens' LIMIT 1",
+                                               (key,)).fetchone()
+                        mismatch = db.execute("SELECT 1 FROM llm_paid_attempts WHERE request_key=? "
+                            "AND status='failed' AND error='comment_id_mismatch' LIMIT 1", (key,)).fetchone()
+                        invalid = db.execute("SELECT 1 FROM llm_paid_attempts WHERE request_key=? "
+                            "AND provider='openai_direct' AND status='failed' AND error IN ('JSONDecodeError','invalid_json','missing_output') LIMIT 1", (key,)).fetchone()
+                    self.state.fail(key, 'comment_id_mismatch' if mismatch else 'max_output_tokens' if truncated else
+                                    'invalid_paid_output' if invalid and enabled(self.settings) else 'paid_backups_unavailable')
                     result['failed'] += 1
         return result

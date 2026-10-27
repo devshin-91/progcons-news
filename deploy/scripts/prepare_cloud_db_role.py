@@ -2,7 +2,7 @@
 """Prepare the application role without creating application tables."""
 from pathlib import Path
 
-from dotenv import dotenv_values
+from progcons.secret_settings import managed_dotenv as dotenv_values
 import psycopg
 from psycopg import sql
 from sqlalchemy.engine import make_url

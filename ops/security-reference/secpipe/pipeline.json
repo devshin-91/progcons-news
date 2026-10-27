@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "baseline": "progcons-security-operations-guide-20261020.md:v2",
+  "modules": [
+    {
+      "id": "secret-permissions",
+      "script": "secret_permissions",
+      "profiles": [
+        "host"
+      ],
+      "timeout": 20,
+      "sec": [
+        "SEC-02"
+      ]
+    },
+    {
+      "id": "host-api",
+      "script": "host_api",
+      "profiles": [
+        "host"
+      ],
+      "timeout": 45,
+      "sec": [
+        "SEC-02"
+      ]
+    },
+    {
+      "id": "containers",
+      "script": "containers",
+      "profiles": [
+        "host"
+      ],
+      "timeout": 60,
+      "sec": [
+        "SEC-04",
+        "SEC-10"
+      ]
+    },
+    {
+      "id": "firewall",
+      "script": "firewall",
+      "profiles": [
+        "host"
+      ],
+      "timeout": 45,
+      "sec": [
+        "SEC-03"
+      ]
+    },
+    {
+      "id": "os-state",
+      "script": "os_state",
+      "profiles": [
+        "host"
+      ],
+      "timeout": 60,
+      "sec": [
+        "SEC-09"
+      ]
+    },
+    {
+      "id": "python-inventory",
+      "script": "python_inventory",
+      "profiles": [
+        "inventory",
+        "scans"
+      ],
+      "timeout": 90,
+      "sec": [
+        "SEC-08"
+      ]
+    },
+    {
+      "id": "http-read",
+      "script": "http_read",
+      "profiles": [
+        "web",
+        "external"
+      ],
+      "timeout": 180,
+      "sec": [
+        "SEC-05",
+        "SEC-06"
+      ]
+    },
+    {
+      "id": "http-write-denied",
+      "script": "http_write",
+      "profiles": [
+        "web"
+      ],
+      "timeout": 60,
+      "sec": [
+        "SEC-01"
+      ]
+    },
+    {
+      "id": "external-ports",
+      "script": "external_ports",
+      "profiles": [
+        "external"
+      ],
+      "timeout": 60,
+      "depends_on": [
+        "http-read"
+      ],
+      "sec": [
+        "SEC-03"
+      ]
+    },
+    {
+      "id": "security-regression",
+      "script": "regression",
+      "profiles": [
+        "regression"
+      ],
+      "timeout": 180,
+      "sec": [
+        "SEC-01",
+        "SEC-06",
+        "SEC-07"
+      ]
+    },
+    {
+      "id": "vulnerability-scan",
+      "script": "vulnerability_scan",
+      "profiles": [
+        "scans"
+      ],
+      "timeout": 1800,
+      "depends_on": [
+        "python-inventory"
+      ],
+      "sec": [
+        "SEC-04",
+        "SEC-08"
+      ]
+    },
+    {
+      "id": "admin-tunnel",
+      "script": "admin_tunnel",
+      "profiles": [
+        "admin"
+      ],
+      "timeout": 15,
+      "sec": [
+        "SEC-05"
+      ]
+    }
+  ]
+}

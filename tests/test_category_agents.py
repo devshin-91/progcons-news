@@ -8,8 +8,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from progcons.admin import admin_router
 from progcons.briefing import build_editions, slot_for
 from progcons.category_agents import (
@@ -27,6 +25,7 @@ from progcons.db import build_session_factory, session_scope
 from progcons.eligibility import publication_exclusion_reason
 from progcons.models import Article, CategoryAgentRun, ManagerCycle, Topic
 from progcons.topics import discover_topics
+from sqlalchemy import select
 
 TZ = ZoneInfo("Asia/Seoul")
 
@@ -191,6 +190,7 @@ def test_factual_and_one_sided_issues_are_publishable_without_inventing_the_othe
     assert "근거 없음" in publication_exclusion_reason(bundle, settings)
 
 
+@pytest.mark.process_integration
 def test_seven_spawned_agents_report_independently_and_do_not_repeat_a_window(tmp_path):
     source_file = tmp_path / "sources.yaml"
     source_file.write_text("sources: []\n", encoding="utf-8")
@@ -217,7 +217,8 @@ def test_seven_spawned_agents_report_independently_and_do_not_repeat_a_window(tm
     assert len({a["pid"] for a in agents}) == 7
     assert all(a["status"] == "completed_with_errors" for a in agents)
     manager_log = [json.loads(line) for line in (tmp_path / "logs/manager/cycle-1.log").read_text(encoding="utf-8").splitlines()]
-    assert any(row["event"] == "search_error" for row in manager_log)
+    assert not any(row["event"] == "search_error" for row in manager_log)
+    assert result["report"]["search"]["reason"] == "agent_web_search_disabled"
     assert any(row["event"] == "manager_done" for row in manager_log)
     for agent in agents:
         category = agent["category"]
@@ -225,7 +226,8 @@ def test_seven_spawned_agents_report_independently_and_do_not_repeat_a_window(tm
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
         assert all(row["category"] == category and row["cycle_id"] == 1 for row in records)
         assert all(row["pid"] == agent["pid"] for row in records)
-        assert any(row["event"] == "search_error" for row in records)
+        assert not any(row["event"] == "search_error" for row in records)
+        assert agent["report"]["search"]["reason"] == "agent_web_search_disabled"
         assert any(row["event"] == "agent_done" for row in records)
         assert all(event.get("event") != "done" for event in agent["report"]["events"])
         assert any(event.get("event") == "agent_phase" for event in agent["report"]["events"])
@@ -261,6 +263,7 @@ def _slow_or_failed_worker(config, cycle_id, category, window, hints, mailbox, r
     factory.kw["bind"].dispose()
 
 
+@pytest.mark.process_integration
 @pytest.mark.parametrize("startup_delay", [0, 7])
 def test_unresponsive_category_is_terminated_and_other_reports_are_preserved(
     tmp_path, monkeypatch, startup_delay
@@ -276,7 +279,7 @@ def test_unresponsive_category_is_terminated_and_other_reports_are_preserved(
         auto_collect_naver_comments=False, auto_import_comment_files=False,
         agent_web_search_enabled=False, category_agent_workers=2,
         category_collection_workers=0,
-        category_agent_timeout_minutes=1, category_agent_execution_mode="parallel", manager_agent_log_dir=tmp_path / "logs")
+        category_agent_timeout_minutes=1, manager_cycle_grace_minutes=0, category_agent_execution_mode="parallel", manager_agent_log_dir=tmp_path / "logs")
     factory = build_session_factory(settings.database_url)
     monkeypatch.setenv("PROGCONS_TEST_SPAWN_DELAY_SECONDS", str(startup_delay))
     monkeypatch.setattr(module, "_category_process", _slow_or_failed_worker)

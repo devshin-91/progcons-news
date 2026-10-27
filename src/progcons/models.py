@@ -63,6 +63,20 @@ class CategoryAgentRun(Base):
     report_json: Mapped[str] = mapped_column(Text, default="{}")
 
 
+class MainEditionSnapshot(Base):
+    """A scheduled main edition is independent of Manager/Agent execution lifetime."""
+
+    __tablename__ = "main_edition_snapshots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scheduled_at: Mapped[datetime] = mapped_column(UTCDateTime(), unique=True, index=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    cycle_id: Mapped[int | None] = mapped_column(ForeignKey("manager_cycles.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="waiting_analysis")
+    rows_json: Mapped[str] = mapped_column(Text, default="[]")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    partial: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Article(Base):
     __tablename__ = "articles"
 
