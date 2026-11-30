@@ -169,6 +169,44 @@ def _gemini_response(payload):
                       'input_tokens_details': {'cached_tokens': usage.get('cachedContentTokenCount')}}}
 
 
+MAX_RECOVERY_DEPTH = 3          # candidate88: alternates after the original request
+DEPTH = 'recovery_depth_v88:'
+
+
+def recovery_depth(state, key):
+    """How many alternates deep this request key is (0 for an original request)."""
+    value = state.get(DEPTH + key, 0)
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def mark_recovery_depth(state, parent, key):
+    """Record the alternate's depth once; returns True only the first time (resume re-entry is silent)."""
+    first = recovery_depth(state, key) == 0
+    state.set(DEPTH + key, recovery_depth(state, parent) + 1)
+    return first
+
+
+def recovery_allowed(state, key):
+    return recovery_depth(state, key) < MAX_RECOVERY_DEPTH
+
+
+def policy_flagged(state, key):
+    """True when the provider rejected this exact request as a usage-policy violation (candidate94).
+
+    OpenAI answers HTTP 400 `invalid_prompt` ("flagged as potentially violating our usage
+    policy") for the request content. Re-sending the same content cannot succeed and only
+    repeats a flagged prompt, so such a request is never retried unchanged. The error class
+    stays `invalid_paid_output` on purpose: the existing `policy_blocked` class would exclude
+    the whole model.
+    """
+    try:
+        with state.db() as db:
+            return db.execute("SELECT 1 FROM llm_events WHERE request_key=? AND kind='paid_attempt_failed' "
+                              "AND details LIKE '%\"error_code\": \"invalid_prompt\"%' LIMIT 1", (key,)).fetchone() is not None
+    except Exception:  # noqa: BLE001 - unknown means "not known to be flagged": keep the old behaviour
+        return False
+
+
 def request_identity(state, options, *, allow_batch=True, output_parent=None):
     """One canonical identity implementation for normal and explicitly bounded recovery."""
     from .output_recovery import alternate_key
@@ -395,6 +433,9 @@ class FreeFirstRouter:
         key, batch_options = request_identity(self.state, options, allow_batch=allow_batch, output_parent=_output_parent)
         self._request_key = key
         if _output_parent is not None:
+            if mark_recovery_depth(self.state, _output_parent, key):
+                self.state.event('recovery_retry', key=key, parent_key=_output_parent,
+                                 attempt=recovery_depth(self.state, key))
             from .output_budget import RECOVERY, proven
             if proven(self.state, _output_parent, self.state.request(_output_parent)):
                 self.state.set(RECOVERY + key, {'parent_key':_output_parent})
@@ -435,7 +476,7 @@ class FreeFirstRouter:
                                      validation=exc.diagnostics.get('validation'), **error_identity(exc))
                     self.state.fail(key, 'max_output_tokens' if exc.reason == 'max_output_tokens'
                                     else 'invalid_saved_output', invalid_saved=True)
-                    if exc.reason == 'max_output_tokens' and allow_batch and _output_parent is None:
+                    if exc.reason == 'max_output_tokens' and allow_batch and recovery_allowed(self.state, key):
                         return self.request(schema=schema, options=options, deadline=deadline,
                                             _output_parent=key)
                     raise
@@ -446,14 +487,23 @@ class FreeFirstRouter:
                         self.state.event('comment_contract_recovery', key=key, reason='comment_id_mismatch')
                         return self.request(schema=schema, options=options, deadline=deadline, _output_parent=key)
                     raise StructuredResponseError('comment_id_mismatch', {'request_key':key})
-                if allow_batch and saved['error'] == 'invalid_paid_output' and _output_parent is None:
+                if allow_batch and saved['error'] == 'invalid_paid_output' and policy_flagged(self.state, key):
+                    if self.state.get('policy_not_resent_v94:' + key) is None:
+                        self.state.set('policy_not_resent_v94:' + key, time.time())
+                        self.state.event('policy_rejection_not_resent', key=key, reason='invalid_prompt')
+                    # Same boundary the comment stage already honours for refusal/content_filter/policy_blocked:
+                    # stop this topic's remaining comment calls, keep finished results, mark the rest
+                    # safety_excluded with the reason. The denied batch is never split, altered or resent.
+                    raise StructuredResponseError('policy_blocked', {'request_key': key, 'schema': schema.__name__,
+                                                                   'provider_error_code': 'invalid_prompt'})
+                if allow_batch and saved['error'] == 'invalid_paid_output' and recovery_allowed(self.state, key):
                     return self.request(schema=schema, options=options, deadline=deadline, _output_parent=key)
                 if allow_batch and (saved['error'] == 'max_output_tokens' or
                                     (saved['error'] == 'invalid_saved_output' and output_limit_response(saved))):
                     from .output_budget import ambiguous, proven
                     if ambiguous(self.state, key):
                         raise BatchPending(key)
-                    if _output_parent is None and proven(self.state, key, saved):
+                    if recovery_allowed(self.state, key) and proven(self.state, key, saved):
                         return self.request(schema=schema, options=options, deadline=deadline,
                                             _output_parent=key)
                     # A smaller comment request gets a different canonical key.
@@ -461,6 +511,13 @@ class FreeFirstRouter:
                     raise StructuredResponseError('max_output_tokens', {'request_key': key})
                 if not allow_batch:
                     raise StructuredResponseError('free_discovery_failed', {'request_key': key})
+                if (saved['error'] in {'refusal', 'content_filter', 'policy_blocked'}
+                        and schema.__name__ == 'CommentBatchAnalysisOutput'):
+                    # A comment batch the provider already refused: the comment stage excludes only this
+                    # batch (same boundary as a fresh refusal). Never resend, split or change the request.
+                    self.state.event('saved_refusal_not_resent', key=key, reason=saved['error'])
+                    raise StructuredResponseError(saved['error'], {'request_key': key, 'schema': schema.__name__,
+                                                                   'api_called': False})
                 raise BatchFailed(key, saved['error'])
             if not allow_batch and saved['status'] == 'discovery_fallback':
                 raise StructuredResponseError('free_providers_unavailable', {'request_key': key, 'api_called': False})

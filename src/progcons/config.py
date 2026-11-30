@@ -215,6 +215,10 @@ class Settings(BaseSettings):
     llm_paid_backup_timeout_seconds: float = Field(default=35, ge=1, le=120)
     llm_paid_backup_tick_seconds: float = Field(default=90, ge=1, le=600)
     llm_paid_backup_jobs_per_tick: int = Field(default=5, ge=1, le=100)
+    # Concurrent paid HTTP calls inside one pump. 1 = original strictly serial behaviour.
+    llm_paid_backup_concurrency: int = Field(default=1, ge=1, le=8)
+    # Legacy behaviour: a single refusal/policy block excludes the whole model for every later request. Off by default.
+    llm_paid_backup_exclude_model_on_block: bool = False
     llm_luna_outage_cooldown_seconds: int = Field(default=300, ge=10, le=3600)
     openai_max_concurrent_requests: int = Field(default=2, ge=1, le=7)
     openai_tokens_per_minute: int = Field(default=180_000, ge=1000)
@@ -283,6 +287,23 @@ class Settings(BaseSettings):
     article_body_refresh_enabled: bool = True
     article_body_timeout_seconds: float = Field(default=10, ge=1, le=30)
     comment_batch_size: int = 30
+    # Policy-flagged comment batches tolerated per topic before the remaining batches are skipped.
+    # 1 = original behaviour (stop at the first flagged batch). Higher values exclude only the flagged
+    # batches and keep analysing the others; flagged prompts are never resent either way.
+    comment_safety_flagged_batch_cap: int = Field(default=1, ge=1, le=30)
+    # 0 = original rule (stop once `cap` batches were flagged). >0: stop only when at least `cap` batches were
+    # flagged AND flagged/(flagged+succeeded batches) >= this ratio, or when `hard_cap` flagged batches is reached.
+    comment_safety_flagged_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    comment_safety_flagged_hard_cap: int = Field(default=10, ge=1, le=100)
+    # 댓글 이유·조건·소수 의견 구역(candidate105): 생성과 화면 표시를 따로 켠다(둘 다 기본 꺼짐).
+    comment_reasons_enabled: bool = False
+    comment_reasons_display: bool = False
+    # Recollect-cohort request files (logs/recollect-requests). Off by default. Limits are runaway guards (field maximums), not cost controls.
+    recollect_requests_enabled: bool = False
+    recollect_max_topics_per_request: int = Field(default=50, ge=1, le=50)
+    recollect_call_cap_per_request: int = Field(default=5000, ge=1, le=5000)
+    recollect_call_cap_per_day: int = Field(default=20000, ge=1, le=20000)
+    recollect_policy_flag_cap_per_request: int = Field(default=200, ge=1, le=200)
     comment_relevance_threshold: float = 0.65
     max_comments_sent_to_gpt_per_topic: int = Field(
         default=300,

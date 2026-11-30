@@ -229,7 +229,7 @@ class RouterState:
         allowed = {'provider', 'model', 'schema', 'reason', 'http_status', 'attempt',
                    'group_id', 'batch_id', 'status', 'total', 'completed', 'failed',
                    'release_id', 'topic_id', 'source_id', 'category', 'count',
-                   'provider_error_code', 'error_type', 'parameter', 'request_id',
+                   'provider_error_code', 'error_type', 'error_code', 'error_message', 'parameter', 'request_id',
                    'stage', 'waiting', 'deferred', 'excluded', 'quota_class', 'cooldown_seconds',
                    'estimated_tokens', 'token_limit', 'available_tokens', 'retry_at',
                    'refusal_signal', 'provider_finish_reason', 'provider_block_reason',

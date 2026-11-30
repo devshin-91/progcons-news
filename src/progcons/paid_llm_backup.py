@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -98,8 +99,65 @@ def _anthropic_response(payload):
                                               'cache_write_tokens': usage.get('cache_creation_input_tokens')}}}
 
 
+_SAFE_CODE = re.compile(r'[\w.:/\[\]-]{1,120}')
+
+
+def provider_error_fields(response):
+    """Non-content diagnostics from a provider HTTP error body (candidate87).
+
+    Keeps the error type/code/param. The message is kept only when it is short, ASCII-only
+    and carries no quoted value, so a prompt or comment text cannot leak into the ledger.
+    """
+    try:
+        payload = response.json().get('error') or {}
+    except (ValueError, AttributeError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    out = {}
+    for key, field in (('error_type', 'type'), ('error_code', 'code'), ('parameter', 'param')):
+        value = payload.get(field)
+        if isinstance(value, str) and _SAFE_CODE.fullmatch(value):
+            out[key] = value
+    message = payload.get('message')
+    if (isinstance(message, str) and 0 < len(message) <= 200 and message.isascii()
+            and not any(ch in message for ch in '"\'`')):
+        out['error_message'] = message
+    return out
+
+
+def safety_identifier(options):
+    """OpenAI `safety_identifier`(candidate110): 지원 권고에 따라 '작업 유형'이 아니라 **이슈(토픽) 단위**의 안정적인 해시.
+    입력 JSON의 topic.label(공개된 기사 제목)을 해시하며 댓글 작성자·개인 정보는 쓰지 않는다. 같은 이슈는 항상 같은 값이고
+    토픽 정보가 없으면 작업 유형(스키마 이름)으로 대체한다. 요청 키·입력 hash 계산 이후 전송 직전에만 붙는다."""
+    import hashlib
+    label = None
+    try:
+        payload = json.loads(options['input'][1]['content'])
+        topic = payload.get('topic') if isinstance(payload, dict) else None
+        label = topic.get('label') if isinstance(topic, dict) else None
+    except Exception:
+        label = None
+    if label:
+        seed = 'progcons-news:topic:' + str(label).strip()[:300]
+    else:
+        fmt = (options.get('text') or {}).get('format') or {}
+        seed = 'progcons-news:task:' + str(fmt.get('name') or 'unknown')[:64]
+    return hashlib.sha256(seed.encode('utf-8')).hexdigest()[:48]
+
+
 class PaidBackupWorker:
+    # The provider's request id belongs to one call; concurrent calls must not overwrite each other's.
+    @property
+    def _server_request_id(self):
+        return getattr(self._tls, 'request_id', None)
+
+    @_server_request_id.setter
+    def _server_request_id(self, value):
+        self._tls.request_id = value
+
     def __init__(self, settings, *, http=None):
+        self._tls = threading.local()
         self.settings = settings
         self.state = RouterState(settings)
         self.http = http or httpx.Client(timeout=settings.llm_paid_backup_timeout_seconds,
@@ -153,16 +211,22 @@ class PaidBackupWorker:
             raise ValueError('Model does not support generateContent')
         self.state.set(cache, time.time() + self.settings.llm_catalog_ttl_seconds)
 
-    def _call(self, provider, model, options, timeout):
+    def _call(self, provider, model, options, timeout, client_request_id=None):
+        self._server_request_id = None
         from .comment_contract import transport
         options = transport(options, enums=provider != 'gemini_paid')
         key, _ = self._credentials(provider)
         maximum = min(options['max_output_tokens'], self.settings.llm_paid_backup_max_output_tokens)
         if provider == 'openai_direct':
             # Fixed official endpoint, no SDK retries, same durable paid-attempt reservation.
-            body = {**options, 'model': model, 'max_output_tokens': maximum, 'store': False}
+            body = {**options, 'model': model, 'max_output_tokens': maximum, 'store': False,
+                    'safety_identifier': safety_identifier(options)}   # candidate109: OpenAI support 권고, 요청 키·입력 hash에는 영향 없음
+            headers = {'Authorization': 'Bearer ' + key}
+            if client_request_id and re.fullmatch(r'[\w-]{1,128}', client_request_id):
+                headers['X-Client-Request-Id'] = client_request_id     # candidate91: findable in OpenAI logs/support
             response = self.http.post('https://api.openai.com/v1/responses', json=body,
-                headers={'Authorization': 'Bearer ' + key}, timeout=timeout)
+                headers=headers, timeout=timeout)
+            self._server_request_id = response.headers.get('x-request-id')
             response.raise_for_status()
             data = response.json()
             if data.get('status') != 'completed':
@@ -252,6 +316,11 @@ class PaidBackupWorker:
 
     def pump(self):
         result = {'completed': 0, 'failed': 0, 'deferred': 0, 'unknown': 0}
+        _count_lock = threading.Lock()
+
+        def bump(name):
+            with _count_lock:
+                result[name] += 1
         if not configured(self.settings):
             return result
         from .operations_policy import current, fair_order
@@ -281,26 +350,44 @@ class PaidBackupWorker:
                     self.state.set(marker, budget['limit'])
                     self.state.event('paid_budget_held', **budget)
                 return result
+        # Existing free expiry rule, applied before admission so held rows still expire.
+        live = []
+        for row in jobs:
+            if time.time() - row['created'] > self.settings.llm_queued_input_retention_hours * 3600:
+                self.state.fail(row['key'], 'backup_input_expired')
+                result['failed'] += 1
+            else:
+                live.append(row)
+        jobs = live
         from .dispatch_policy import DispatchPolicy
         policy = DispatchPolicy(self.settings, self.state)
         jobs = policy.select(jobs)
+        from .request_owner_admission import admitted
+        jobs, owner_held = admitted(self.settings, jobs, policy.metadata)
+        if owner_held:
+            from .paid_call_window import note as hold_note
+            for held_key, held_reason in owner_held:
+                hold_note(self.settings, self.state, held_key, held_reason)
+            result['owner_held'] = len(owner_held)
         if operations:
             jobs = fair_order(self.state, jobs, policy.metadata)
             self.state.set('operations_fair_turn_v38', self.state.get('operations_fair_turn_v38', 0)+1)
+        from .dispatch_priority import primary_first
+        jobs = primary_first(jobs, policy.metadata, self.settings)
         jobs = jobs[:limit]
-        for row in jobs:
+        def process(row):
             if time.monotonic() >= deadline:
-                break
+                return
             key = row['key']
             options = json.loads(row['options'])
             if time.time() - row['created'] > self.settings.llm_queued_input_retention_hours * 3600:
                 self.state.fail(key, 'backup_input_expired')
-                result['failed'] += 1
-                continue
+                bump('failed')
+                return
             if options.get('tools'):
                 self.state.fail(key, 'paid_tools_disabled')
-                result['failed'] += 1
-                continue
+                bump('failed')
+                return
             from .comment_contract import input_ids
             try:
                 input_ids(options)
@@ -309,8 +396,8 @@ class PaidBackupWorker:
                 from .comment_contract import ID_FIELDS
                 self.state.event('paid_attempt_failed', key=key, reason=exc.reason,
                     **{k:v for k,v in exc.diagnostics.items() if k in ID_FIELDS})
-                result['failed'] += 1
-                continue
+                bump('failed')
+                return
             finished = False
             deferred = False
             from .model_routing_policy import providers as ordered_providers
@@ -387,7 +474,13 @@ class PaidBackupWorker:
                           output_limit=diagnostics['output_limit'],comment_count=diagnostics['comment_count'])
                 started = time.monotonic()
                 try:
-                    response = self._call(provider, model, call_options, timeout)
+                    if provider == 'openai_direct':
+                        from .moderation_shadow import start as _moderation_shadow
+                        _moderation_shadow(self.settings, key, call_options)   # candidate110: 기록만, 호출 경로 비차단
+                    response = self._call(provider, model, call_options, timeout, client_request_id=diagnostics['call_id'])
+                    server_id = getattr(self, '_server_request_id', None)
+                    if server_id and re.fullmatch(r'[\w-]{1,120}', server_id):
+                        diagnostics['request_id'] = server_id
                     usage = response.get('usage') or {}
                     diagnostics['usage'] = {'input': usage.get('input_tokens'), 'output': usage.get('output_tokens'),
                         'total': usage.get('total_tokens'),
@@ -400,7 +493,7 @@ class PaidBackupWorker:
                     self._attempt_done(key, provider, 'completed')
                     diagnostics['response_id'] = response.get('id')
                     finished = True
-                    result['completed'] += 1
+                    bump('completed')
                 except (httpx.HTTPError, StructuredResponseError, ValidationError, ValueError, KeyError, TypeError) as exc:
                     code = getattr(exc, 'reason', type(exc).__name__)
                     failure_usage = (getattr(exc, 'diagnostics', None) or {}).get('usage')
@@ -422,12 +515,14 @@ class PaidBackupWorker:
                                 diagnostics['provider_error_code'] = value
                         except (ValueError, AttributeError):
                             pass
-                    request_id = getattr(getattr(exc, 'response', None), 'headers', {}).get('request-id')
+                    _headers = getattr(getattr(exc, 'response', None), 'headers', {})
+                    request_id = _headers.get('x-request-id') or _headers.get('request-id') or getattr(self, '_server_request_id', None)
                     if request_id and re.fullmatch(r'[\w-]{1,120}', request_id):
                         diagnostics['request_id'] = request_id
                     self.state.event('paid_attempt_failed', key=key, provider=provider, model=model,
                         reason=code, http_status=status, provider_error_code=diagnostics.get('provider_error_code'),
-                        request_id=diagnostics.get('request_id'), **contract)
+                        request_id=diagnostics.get('request_id'), **contract,
+                        **(provider_error_fields(getattr(exc, 'response', None)) if isinstance(exc, httpx.HTTPStatusError) else {}))
                     # Connect failures are safe to fail over; write/read timeouts are ambiguous.
                     ambiguous = isinstance(exc, httpx.TransportError) and not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))
                     blocked = isinstance(exc, StructuredResponseError) and exc.reason in {'refusal', 'policy_blocked', 'content_filter'}
@@ -443,11 +538,16 @@ class PaidBackupWorker:
                         with self.state.db() as db:
                             db.execute("UPDATE llm_requests SET status='backup_unknown',error='paid_outcome_unknown' WHERE key=?", (key,))
                         finished = True
-                        result['unknown'] += 1
+                        bump('unknown')
                     elif blocked:
-                        self.state.exclude_model('openai' if provider == 'openai_direct' else provider, model, 'policy_blocked')
+                        # One refused/flagged request is that request's problem, not the model's. Excluding the model
+                        # failed every later request as paid_backups_unavailable (2026-11-15 03:22, cycle 88).
+                        if getattr(self.settings, 'llm_paid_backup_exclude_model_on_block', False):
+                            self.state.exclude_model('openai' if provider == 'openai_direct' else provider, model, 'policy_blocked')
+                        else:
+                            self.state.event('request_blocked_model_kept', key=key, provider=provider, model=model, reason=code)
                         self.state.fail(key, code)
-                        result['failed'] += 1
+                        bump('failed')
                         finished = True
                     elif status in {401, 402, 403, 404, 429, 500, 502, 503, 504, 529} or isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
                         self.state.cooldown(self._scope(provider), None, 60)
@@ -457,7 +557,7 @@ class PaidBackupWorker:
                         # providers under the guise of an outage.
                         self.state.fail(key, 'comment_id_mismatch' if code == 'comment_id_mismatch' else
                             'max_output_tokens' if code == 'max_output_tokens' else 'invalid_paid_output')
-                        result['failed'] += 1
+                        bump('failed')
                         finished = True
                 finally:
                     diagnostics.update(finished_at=datetime.now(UTC).isoformat(),
@@ -475,7 +575,7 @@ class PaidBackupWorker:
                     break
             if not finished:
                 if deferred:
-                    result['deferred'] += 1
+                    bump('deferred')
                 else:
                     with self.state.db() as db:
                         truncated = db.execute("SELECT 1 FROM llm_paid_attempts WHERE request_key=? "
@@ -487,5 +587,15 @@ class PaidBackupWorker:
                             "AND provider='openai_direct' AND status='failed' AND error IN ('JSONDecodeError','invalid_json','missing_output') LIMIT 1", (key,)).fetchone()
                     self.state.fail(key, 'comment_id_mismatch' if mismatch else 'max_output_tokens' if truncated else
                                     'invalid_paid_output' if invalid and enabled(self.settings) else 'paid_backups_unavailable')
-                    result['failed'] += 1
+                    bump('failed')
+        conc = max(1, int(getattr(self.settings, 'llm_paid_backup_concurrency', 1)))
+        if conc == 1:
+            for row in jobs:
+                if time.monotonic() >= deadline:
+                    break
+                process(row)
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=conc, thread_name_prefix='paid-call') as pool:
+                list(pool.map(process, jobs))
         return result
