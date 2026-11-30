@@ -197,7 +197,7 @@ wsl --version
 ipconfig
 ```
 
-배포판 이름과 VERSION=2를 확인한다. 이하 예시는 배포판 `Ubuntu`, 서버 Wi-Fi IPv4 `192.168.0.20`, 생성기 `192.168.0.30`이다. 실제 이름·주소로 바꾼다. 서버 LAN IP는 Wi-Fi/Ethernet 어댑터 주소이며 `vEthernet (WSL)` 주소가 아니다.
+배포판 이름과 VERSION=2를 확인한다. 이하 예시는 배포판 `Ubuntu`, 서버 Wi-Fi IPv4 `<lan-ip>`, 생성기 `<lan-ip>`이다. 실제 이름·주소로 바꾼다. 서버 LAN IP는 Wi-Fi/Ethernet 어댑터 주소이며 `vEthernet (WSL)` 주소가 아니다.
 
 **32GB WSL Ubuntu / Bash**:
 
@@ -327,8 +327,8 @@ Get-Service iphlpsvc
 Ubuntu `eth0`에 표시된 실제 IPv4를 아래 `$wslIp`에 넣는다. `hostname -I`에는 Docker 브리지 등 여러 IP가 포함될 수 있으므로 첫 값을 무조건 선택하지 않는다. 모든 IP는 예시다. 신뢰하는 집 LAN의 Windows 네트워크 프로필은 Private인지 확인한다. IP Helper 서비스가 중지돼 있다면 원인과 관리 정책을 확인하고 portproxy 사용을 위해 시작한다.
 
 ```powershell
-$serverLanIp = "192.168.0.20"
-$generatorIp = "192.168.0.30"
+$serverLanIp = "<lan-ip>"
+$generatorIp = "<lan-ip>"
 $wslIp = "172.30.98.229"
 netsh interface portproxy add v4tov4 listenaddress=$serverLanIp listenport=80 connectaddress=$wslIp connectport=80
 New-NetFirewallRule -DisplayName "ProgCons WSL nginx test" -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $serverLanIp -LocalPort 80 -RemoteAddress $generatorIp -Profile Private
@@ -346,22 +346,22 @@ Ubuntu에서 UFW 등 별도 방화벽을 사용한다면 WSL 쪽 80번 도달 �
 py -3 -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -e ".[browser]"
-Test-NetConnection 192.168.0.20 -Port 80
-Invoke-RestMethod http://192.168.0.20/api/ready
+Test-NetConnection <lan-ip> -Port 80
+Invoke-RestMethod http://<lan-ip>/api/ready
 ```
 
-16GB 브라우저에서 `http://192.168.0.20/`의 실제 화면과 대상 날짜도 확인한다. 생성기에 DB·OpenAI 키나 서버의 `.env`·venv를 복사하지 않는다.
+16GB 브라우저에서 `http://<lan-ip>/`의 실제 화면과 대상 날짜도 확인한다. 생성기에 DB·OpenAI 키나 서버의 `.env`·venv를 복사하지 않는다.
 
 | 접속 대상 | 16GB에서 지정할 URL | WSL 안의 연결 경로 |
 | --- | --- | --- |
-| UI | `http://192.168.0.20/` | Nginx → Streamlit 8501 |
-| API 준비 확인 | `http://192.168.0.20/api/ready` | Nginx → FastAPI 8000의 `/ready` |
-| API 측정 base URL | `http://192.168.0.20/api` | Nginx → FastAPI |
-| Playwright base URL | `http://192.168.0.20/` | Nginx → UI / WebSocket |
+| UI | `http://<lan-ip>/` | Nginx → Streamlit 8501 |
+| API 준비 확인 | `http://<lan-ip>/api/ready` | Nginx → FastAPI 8000의 `/ready` |
+| API 측정 base URL | `http://<lan-ip>/api` | Nginx → FastAPI |
+| Playwright base URL | `http://<lan-ip>/` | Nginx → UI / WebSocket |
 
 ```powershell
-python -m progcons.cli bench-read-api --base-url http://192.168.0.20/api --briefing-date 2026-10-10 --users 1 --rate 1 --duration 180 --samples-csv reports/performance/wsl-nginx-idle.csv --output-json reports/performance/wsl-nginx-idle.json
-python -m progcons.cli bench-read-api --base-url http://192.168.0.20/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/wsl-nginx-load.csv --output-json reports/performance/wsl-nginx-load.json
+python -m progcons.cli bench-read-api --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 1 --rate 1 --duration 180 --samples-csv reports/performance/wsl-nginx-idle.csv --output-json reports/performance/wsl-nginx-idle.json
+python -m progcons.cli bench-read-api --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/wsl-nginx-load.csv --output-json reports/performance/wsl-nginx-load.json
 ```
 
 날짜는 실제 공개 데이터가 있는 날로 바꾼다. `published_topics=0`이면 빈 홈만 측정한 것이다. 실험마다 파일명을 바꾼다. 이 LAN 경로에는 SSH 터널이 필요 없다. UI가 DB 직접 조회 모드라면 API 결과는 UI 전체 성능이 아니다.
@@ -372,7 +372,7 @@ python -m progcons.cli bench-read-api --base-url http://192.168.0.20/api --brief
 
 ```powershell
 python -m playwright install chromium
-python scripts/bench_streamlit_ui.py --base-url http://192.168.0.20/ --briefing-date 2026-10-10 --profile growth --headed --users 1 --visits 1 --output-dir reports/performance/wsl-nginx-ui-smoke
+python scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --profile growth --headed --users 1 --visits 1 --output-dir reports/performance/wsl-nginx-ui-smoke
 ```
 
 현재 Playwright의 공식 Windows 지원은 Windows 11 이상이다. 생성기가 Windows 10이면 최신 Chromium 설치·실행을 보장하지 않으므로 API 측정부터 진행한다. 서버를 WSL로 옮기는 것만으로 생성기 OS 제약이 해결되지는 않는다. 이 문서는 Playwright를 임의의 구버전으로 고정하지 않는다.
@@ -390,7 +390,7 @@ foreach ($port in @(8000,8501)) {
 New-NetFirewallRule -DisplayName "ProgCons WSL direct comparison" -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $serverLanIp -LocalPort 8000,8501 -RemoteAddress $generatorIp -Profile Private
 ```
 
-생성기의 API base URL은 `http://192.168.0.20:8000`, UI는 `http://192.168.0.20:8501`을 사용한다. 직접 API base URL에는 `/api`를 붙이지 않는다. 같은 날짜·부하·캐시 조건에서 `wsl-direct-...`처럼 다른 파일에 기록한다. Nginx는 켜둬도 되며 테스트 도구가 Nginx를 자동 종료하지 않는다. p95 차이만으로 Nginx가 추가한 지연을 확정하지 않는다.
+생성기의 API base URL은 `http://<lan-ip>:8000`, UI는 `http://<lan-ip>:8501`을 사용한다. 직접 API base URL에는 `/api`를 붙이지 않는다. 같은 날짜·부하·캐시 조건에서 `wsl-direct-...`처럼 다른 파일에 기록한다. Nginx는 켜둬도 되며 테스트 도구가 Nginx를 자동 종료하지 않는다. p95 차이만으로 Nginx가 추가한 지연을 확정하지 않는다.
 
 ### 6.9 문제 분리와 실험 종료
 

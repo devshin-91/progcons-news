@@ -48,7 +48,7 @@ jobs:
       - name: Existing Ruff gate and delivery-tool lint
         run: |
           python -m ruff check src tests scripts_run_demo.py streamlit_app.py
-          python -m ruff check deploy/cicd tests_cicd
+          python -m ruff check deploy/cicd deploy/rename tests_cicd
       - name: Full application regression suite
         run: python -m pytest -q --junitxml=ci-results/pytest.xml
       - name: Delivery failure, rollback and isolation tests

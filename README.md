@@ -1,5 +1,6 @@
-# Prog/Cons News PoC
+# Prog & Cons News
 
+브랜드: **Prog & Cons** · 저장소/배포 폴더: `progcons-news` · [이름 변경 및 운영 이전 안내](docs/PROJECT_RENAME_20261020.md)
 수집한 기사·댓글을 바탕으로 이슈의 사실과 관점을 비교하는 연구용 프로젝트입니다. 저장된 분석을 조회하며 독자 방문마다 LLM 분석을 실행하지 않습니다.
 
 이 통합본의 소스 기준은 Python 백엔드 **0.16.65**, 기존 Streamlit 화면, React 프론트 **0.3.0**, 재현 가능한 성능 실험 코드를 함께 관리합니다. 각 앱은 별도로 실행됩니다. 기존 서버에 프론트 확장만 적용하면 백엔드 버전은 유지되며 실험 기록에는 실제 버전을 사용합니다.
@@ -53,6 +54,8 @@ npm run dev
 
 ## 설계와 근거
 
+- [ProgCons 문제 정의·사회과학 근거·효용 가설](docs/PROBLEM_MOTIVATION_AND_UTILITY.md)
+- [기사별 도입 전후 효용 평가 v2 초안](docs/UTILITY_EVALUATION_V2_PROTOCOL_DRAFT.md)
 - [두 노트북 기존 검증·최적화 기록](docs/PERFORMANCE_END_TO_END_20261017.md)
 - [Streamlit 세션 탐색 ABBA 결과](docs/NAVIGATION_ABBA_FINAL_RESULTS_20261017.md)
 - [React 통합과 비교 실험](docs/FRONTEND_INTEGRATION_AB.md)

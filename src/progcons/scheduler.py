@@ -19,6 +19,11 @@ from .research_worker import run_research_worker
 
 JOB_NAMES = {
     "llm-batch-tick": "Luna Batch 제출·회수·분석 재개",
+    "pipeline-control": "현재 회차 즉시 실행 요청",
+    "analysis-recovery": "완료 결과 분석 재개",
+    "paid-backup": "기존 정책의 유료 비상 백업",
+    "admin-status": "운영 상태 저장",
+    "main-snapshot-refresh": "주요 이슈 완료 결과 반영",
     "news-cycle": "수집·이슈 탐지·분석·게시",
     "immediate-cycle": "수집·이슈 탐지·분석·게시",
     "hourly-collection": "기사·댓글 수집",
@@ -55,8 +60,15 @@ def _scheduled_collection(
     progress: ProgressCallback | None = None,
     status: ProgressCallback | None = None,
 ) -> dict:
+    from .recovery_mode import hold_new_work
+    held = hold_new_work(settings, status, job='hourly-collection')
+    if held:
+        return held
     with _schedule_lock(factory) as acquired:
         if acquired:
+            held = hold_new_work(settings, status, job='hourly-collection')
+            if held:
+                return held
             _status(
                 status, "schedule_job_start", job=JOB_NAMES["hourly-collection"],
                 at=datetime.now(ZoneInfo(settings.feed_timezone)),
@@ -77,6 +89,9 @@ def _scheduled_discovery(
     status: ProgressCallback | None = None,
 ) -> None:
     def analyze_stored_data() -> None:
+        from .recovery_mode import hold_new_work
+        if hold_new_work(settings, status, job='topic-discovery-and-public-analysis'):
+            return
         _status(
             status, "schedule_job_start", job=JOB_NAMES["topic-discovery-and-public-analysis"],
             at=datetime.now(ZoneInfo(settings.feed_timezone)),
@@ -109,16 +124,35 @@ def _scheduled_discovery(
             )
 
 
-def _scheduled_cycle(settings: Settings, factory, progress=None, status=None) -> dict:
+def _scheduled_cycle(settings: Settings, factory, progress=None, status=None,
+                     expected_window=None, request_expires_at=None, resume_collection=None) -> dict:
     """Run complete cycles in order; a long cycle never overlaps another."""
-    with _schedule_lock(factory) as acquired:
+    from .recovery_mode import hold_new_work
+    held = hold_new_work(settings, status, job='news-cycle')
+    if held:
+        return held
+    with _schedule_lock(factory, wait=True) as acquired:
+        held = hold_new_work(settings, status, job='news-cycle')
+        if held:
+            return held
         if not acquired:
             _status(status, "schedule_job_skipped", job=JOB_NAMES["news-cycle"],
                     reason="다른 수집·분석 작업이 실행 중")
             return {"status": "skipped", "reason": "다른 수집·분석 작업이 실행 중"}
+        if expected_window is not None:
+            from .briefing import aware
+            from .category_agents import CycleWindow
+            actual = datetime.now(ZoneInfo(settings.feed_timezone))
+            from .fresh_policy import manager_window
+            window = manager_window(settings, actual) or CycleWindow.at(actual, settings.feed_timezone, settings.manager_cycle_hours,
+                fixed_briefing=settings.manager_fixed_briefing_schedule and settings.manager_cycle_hours == 6)
+            if (aware(window.start) != aware(expected_window) or
+                    request_expires_at is not None and actual >= request_expires_at):
+                return {"status": "expired", "reason": "requested_window_or_time_budget_expired"}
         if settings.category_agents_enabled:
             from .category_agents import run_manager_cycle
-            return run_manager_cycle(settings, factory, progress=progress)
+            return run_manager_cycle(settings, factory, progress=progress,
+                **({'resume_collection': resume_collection} if resume_collection else {}))
         _status(status, "schedule_job_start", job="기사·댓글 수집",
                 at=datetime.now(ZoneInfo(settings.feed_timezone)))
         collection = run_collection_pipeline(settings, factory, progress=progress)
@@ -139,6 +173,10 @@ def _scheduled_research(
     progress: ProgressCallback | None = None,
     status: ProgressCallback | None = None,
 ) -> None:
+    from .recovery_mode import hold_new_work
+    held = hold_new_work(settings, status, job='bounded-research-worker')
+    if held:
+        return held
     _status(
         status, "schedule_job_start", job=JOB_NAMES["bounded-research-worker"],
         at=datetime.now(ZoneInfo(settings.feed_timezone)),
@@ -151,17 +189,21 @@ def _scheduled_research(
     )
 
 
-def _scheduled_main_publication(settings: Settings, factory, status=None) -> dict:
+def _scheduled_main_publication(settings: Settings, factory, status=None, *, refresh_unchanged=True) -> dict:
     """Warm published snapshots at the boundary without analysis or the cycle lock.
 
     Reader queries enforce main_visible_at even if this best-effort job is missed.
     A late Manager refreshes again when its snapshot is ready.
     """
     from .feed_cache import refresh_feed_cache
+    from .main_publication import refresh_main_snapshots
 
     _status(status, "schedule_job_start", job=JOB_NAMES["main-edition-publication"],
             at=datetime.now(ZoneInfo(settings.feed_timezone)))
-    return refresh_feed_cache(factory, settings)
+    snapshot = refresh_main_snapshots(settings, factory)
+    cache = (refresh_feed_cache(factory, settings) if refresh_unchanged or snapshot.get('updated_editions') or snapshot.get('updated_cycles')
+             else {'status': 'unchanged'})
+    return {"snapshot": snapshot, "cache": cache}
 
 
 def run_scheduler(
@@ -176,20 +218,34 @@ def run_scheduler(
     if run_now_at is not None and run_now_at.tzinfo is None:
         raise ValueError("run_now_at은 시간대가 포함되어야 합니다.")
     factory = build_session_factory(settings.database_url)
+    from .admin_status import update_admin_status
+    update_admin_status(settings, factory)
     scheduler = BlockingScheduler(timezone=settings.feed_timezone)
     triggers: dict[str, BaseTrigger] = {}
+    from .control_requests import consume
+    scheduler.add_job(consume, "interval", seconds=2,
+        kwargs={"settings": settings, "factory": factory, "progress": progress},
+        id="pipeline-control", max_instances=1, coalesce=True, misfire_grace_time=60)
     if settings.llm_routing_mode == "free_first_batch":
-        from .llm_batch import resume_waiting_releases, resume_waiting_research, tick
+        from .llm_batch import run_analysis_recovery, run_batch_cycle, run_paid_backups
+        from .operations_policy import current as operations_policy
+        operations = operations_policy(settings)
+        continuation_poll = operations['recovery_poll_seconds'] if operations else settings.llm_batch_poll_seconds
         def batch_tick():
-            result = tick(settings)
-            with _schedule_lock(factory) as acquired:
-                if acquired:
-                    resume_waiting_releases(settings, factory, progress=progress)
-                    resume_waiting_research(settings, factory, progress=progress)
-            return result
+            return run_batch_cycle(settings, factory, progress=progress, resume=False, lightweight=True)
         scheduler.add_job(batch_tick, "interval", seconds=settings.llm_batch_poll_seconds,
                           id="llm-batch-tick", max_instances=1, coalesce=True,
                           misfire_grace_time=60)
+        scheduler.add_job(run_analysis_recovery, "interval", seconds=continuation_poll,
+                          kwargs={"settings": settings, "factory": factory, "progress": progress},
+                          id="analysis-recovery", max_instances=1, coalesce=True, misfire_grace_time=60)
+        scheduler.add_job(run_paid_backups, "interval", seconds=continuation_poll,
+                          args=[settings], id="paid-backup", max_instances=1, coalesce=True)
+    scheduler.add_job(update_admin_status, "interval", seconds=15,
+                      args=[settings, factory], id="admin-status", max_instances=1, coalesce=True)
+    scheduler.add_job(_scheduled_main_publication, "interval", seconds=60,
+                      kwargs={"settings": settings, "factory": factory, "refresh_unchanged": False},
+                      id="main-snapshot-refresh", max_instances=1, coalesce=True)
     fixed = settings.category_agents_enabled and settings.manager_fixed_briefing_schedule and settings.manager_cycle_hours == 6
     cycle_trigger = CronTrigger(hour="3,9,15,21" if fixed else f"*/{settings.manager_cycle_hours}",
                                minute=0, timezone=settings.feed_timezone)
@@ -211,7 +267,8 @@ def run_scheduler(
             kwargs={"settings": settings, "factory": factory, "progress": progress, "status": status},
             id="immediate-cycle", max_instances=1, coalesce=True, misfire_grace_time=None,
         )
-    if settings.auto_analyze_research_topics:
+    from .operations_policy import current as operations_policy
+    if settings.auto_analyze_research_topics and not operations_policy(settings):
         research_trigger = CronTrigger(
             hour=f"*/{settings.research_refresh_hours}",
             minute=settings.research_schedule_minute,
@@ -235,13 +292,30 @@ def run_scheduler(
         timezone = ZoneInfo(settings.feed_timezone)
 
         def report_wait() -> None:
+            from .recovery_mode import current
+            mode = current(settings)
             now = datetime.now(timezone)
             for job_id, trigger in triggers.items():
+                if mode and mode.get('enabled') and job_id in {'news-cycle','bounded-research-worker'}:
+                    continue
                 next_run = trigger.get_next_fire_time(None, now)
                 if next_run is not None:
                     _status(status, "schedule_wait", job=JOB_NAMES[job_id], at=next_run)
 
         def report_event(event) -> None:
+            from .recovery_mode import current
+            mode = current(settings)
+            if (mode and mode.get('enabled') and event.job_id in
+                    {'news-cycle','immediate-cycle','bounded-research-worker'} and event.code != EVENT_JOB_ERROR):
+                return
+            # Idle 2-second request polling must not look like repeated analysis.
+            if event.job_id in {"admin-status", "pipeline-control"} and event.code != EVENT_JOB_ERROR:
+                return
+            maintenance = event.job_id in {'llm-batch-tick', 'analysis-recovery', 'paid-backup', 'main-snapshot-refresh'}
+            if maintenance and event.code == EVENT_JOB_SUBMITTED:
+                return
+            if maintenance and event.code == EVENT_JOB_EXECUTED and not maintenance_changed(getattr(event, 'retval', None)):
+                return
             if event.code == EVENT_JOB_SUBMITTED:
                 for scheduled_at in event.scheduled_run_times:
                     _status(
@@ -253,7 +327,8 @@ def run_scheduler(
                     status, "schedule_job_end", job=JOB_NAMES[event.job_id],
                     at=datetime.now(timezone), failed=event.code == EVENT_JOB_ERROR,
                 )
-                report_wait()
+                if not maintenance:
+                    report_wait()
 
         scheduler.add_listener(
             report_event, EVENT_JOB_SUBMITTED | EVENT_JOB_EXECUTED | EVENT_JOB_ERROR,
@@ -261,3 +336,15 @@ def run_scheduler(
         _status(status, "schedule_ready", at=datetime.now(timezone))
         report_wait()
     scheduler.start()
+
+
+def maintenance_changed(value):
+    """Only observable progress/errors deserve a successful maintenance log line."""
+    if not isinstance(value, dict):
+        return False
+    keys={'submitted','completed','failed','unknown','errors','ready','updated_editions','updated_cycles'}
+    if any(value.get(key) for key in keys):
+        return True
+    return any(maintenance_changed(item) for key,item in value.items()
+               if key in {'paid_backup','editorial_resume','snapshot','editorial_refresh'}) or any(
+        maintenance_changed(item) for item in value.get('resumed',[]) if isinstance(item,dict))

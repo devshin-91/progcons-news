@@ -1,5 +1,5 @@
 {
-  "project": "/home/ckstn/progcons-news-poc",
+  "project": "/home/ckstn/progcons-news",
   "state_dir": "/home/ckstn/progcons-cicd-state",
   "maintenance_file": "/home/ckstn/progcons-cicd-maintenance.json",
   "service": "progcons-api.service",

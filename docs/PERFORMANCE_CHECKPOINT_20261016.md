@@ -20,12 +20,12 @@ PDF의 동시접속 규모는 본문·표·후반 요약에서 서로 다르다.
 ```mermaid
 flowchart TD
     subgraph client["16GB 노트북 · Windows"]
-        gen["API 부하기 · 192.168.0.52"]
+        gen["API 부하기 · <lan-ip>"]
     end
     subgraph server["32GB 노트북 · Windows"]
-        host["Wi-Fi 192.168.0.78:80"]
+        host["Wi-Fi <lan-ip>:80"]
         subgraph ubuntu["WSL2 Ubuntu"]
-            nginx["172.18.1.139:80 · Nginx"]
+            nginx["<wsl-ip>:80 · Nginx"]
             api["FastAPI :8000"]
             ui["Streamlit :8501"]
             data["PostgreSQL · Redis"]
@@ -46,14 +46,14 @@ flowchart TD
 
 | 순서 | 관측 | 대응·결과 |
 | --- | --- | --- |
-| 네트워크 정리 | 처음 서버가 유선 연결 주소를 사용, 이후 LAN 분리 후 Wi-Fi에 연결 | 현재 서버 주소를 `192.168.0.78`로 확정 |
+| 네트워크 정리 | 처음 서버가 유선 연결 주소를 사용, 이후 LAN 분리 후 Wi-Fi에 연결 | 현재 서버 주소를 `<lan-ip>`로 확정 |
 | WSL 내부 확인 | API 8000의 ready, UI 8501 health, Nginx 80 경유 ready/health 정상 | 앱 내부 경로 정상 확인 |
 | 실행 위치 혼동 | Test-NetConnection의 출발지와 목적지가 모두 `.78` | 32GB 서버 자신의 주소를 검사한 결과였음 |
 | 포트 전달 누락 | portproxy에는 SSH 22번만 있고 80번 항목 없음 | Windows `.78:80` → Ubuntu `.139:80` 전달 추가 안내 |
 | 생성기 접근 실패 | 16GB 출발지 `.52`에서 TCP 80 실패 | 서버 방화벽에 `.52`의 TCP 80 허용 안내 후, 사용자가 True·ready 확인 |
 | 부하 실행 위치 혼동 | 처음 bench-read-api를 32GB WSL에서 실행해 ConnectTimeout | 16GB Windows로 이동한 뒤 두 측정 모두 성공 |
 
-연결이 정상인 지금은 설정을 다시 추가할 필요가 없다. 정확한 portproxy·방화벽 명령은 [상세 설정](PERFORMANCE_SIMULATION_REFERENCE.md)에 있다. 기존 SSH 22번 설정을 초기화하지 않는다. Windows의 WSL 가상 어댑터 `172.18.0.1`과 Ubuntu eth0의 `172.18.1.139`는 서로 다른 주소다. 현재 portproxy 목적지는 Ubuntu 쪽 주소다. WSL·Wi-Fi 재시작이나 DHCP 갱신 후 주소가 바뀌면 전달·허용 주소를 확인한다.
+연결이 정상인 지금은 설정을 다시 추가할 필요가 없다. 정확한 portproxy·방화벽 명령은 [상세 설정](PERFORMANCE_SIMULATION_REFERENCE.md)에 있다. 기존 SSH 22번 설정을 초기화하지 않는다. Windows의 WSL 가상 어댑터 `<wsl-ip>`과 Ubuntu eth0의 `<wsl-ip>`는 서로 다른 주소다. 현재 portproxy 목적지는 Ubuntu 쪽 주소다. WSL·Wi-Fi 재시작이나 DHCP 갱신 후 주소가 바뀌면 전달·허용 주소를 확인한다.
 
 ## 3. 사이드별로 무엇을 실행했는가
 
@@ -76,7 +76,7 @@ API ready에 표시된 실제 서버 버전은 **0.16.52**다. 배포 압축본�
 
 ## 4. 실제 측정 결과
 
-두 시험은 `http://192.168.0.78/api`, 게시 날짜 `2026-10-10`, 홈/이슈/관점 비율 60/20/20으로 진행했다. 홈 사전 조회는 집계에서 제외되며 홈 캐시를 예열할 수 있다.
+두 시험은 `http://<lan-ip>/api`, 게시 날짜 `2026-10-10`, 홈/이슈/관점 비율 60/20/20으로 진행했다. 홈 사전 조회는 집계에서 제외되며 홈 캐시를 예열할 수 있다.
 
 | 항목 | 기준값 A | 기준값 B |
 | --- | ---: | ---: |
@@ -108,7 +108,7 @@ API ready에 표시된 실제 서버 버전은 **0.16.52**다. 배포 압축본�
 
 ## 5. 1단계 실제 UI 실행 결과
 
-16GB Windows에서 `scripts/bench_streamlit_ui.py`의 기존 `--profile early --headed`를 사용했다. UI 주소는 `http://192.168.0.78/`, 날짜는 `2026-10-10`이다.
+16GB Windows에서 `scripts/bench_streamlit_ui.py`의 기존 `--profile early --headed`를 사용했다. UI 주소는 `http://<lan-ip>/`, 날짜는 `2026-10-10`이다.
 
 | 항목 | Smoke | 초기 정착 본 실행 |
 | --- | ---: | ---: |

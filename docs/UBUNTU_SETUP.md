@@ -1,5 +1,6 @@
 # Ubuntu·WSL 첫 설치와 실행
 
+> 2026-10-20: SEC 보안 패치 및 systemd/CD가 적용된 기존 호스트의 이름 변경은 [전용 이전 안내](PROJECT_RENAME_20261020.md)를 따른다. 아래 일반 설치·교체 절차를 해당 호스트에 그대로 실행하지 않는다.
 2026-10-15 문서 개정 / 애플리케이션 0.16.53 기준.
 
 Ubuntu PC·EC2·WSL2 Ubuntu에서 **DB·Redis·Nginx는 Docker, API·UI는 같은 Ubuntu의
@@ -92,8 +93,8 @@ ZIP은 홈 디렉터리에서 해제한다. WSL에서는 가능하면 `/mnt/c` �
 
 ```bash
 cd "$HOME"
-unzip progcons-news-poc.zip
-cd progcons-news-poc
+unzip progcons-news.zip
+cd progcons-news
 python3 --version
 python3 -m venv venv
 source venv/bin/activate

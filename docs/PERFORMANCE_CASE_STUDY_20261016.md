@@ -30,8 +30,8 @@
 | 서버 | 물리 32GB Windows 노트북 → WSL2 Ubuntu |
 | WSL 자원 | 논리 CPU 12개, 관측 RAM 총 15,914.79MiB, Swap 4,096MiB |
 | 생성기 | 별도 16GB Windows 노트북, Python 3.11.2 venv |
-| LAN 주소 | 서버 Wi-Fi `192.168.0.78`, 생성기 `192.168.0.52` |
-| WSL 주소 | Ubuntu eth0 `172.18.1.139`; Windows WSL 가상 어댑터 `172.18.0.1`과 다름 |
+| LAN 주소 | 서버 Wi-Fi `<lan-ip>`, 생성기 `<lan-ip>` |
+| WSL 주소 | Ubuntu eth0 `<wsl-ip>`; Windows WSL 가상 어댑터 `<wsl-ip>`과 다름 |
 | 진입점 | Windows LAN 80 → WSL Docker Nginx 80 |
 | 앱 | WSL Python FastAPI 8000 / Streamlit 8501 |
 | 데이터 | PostgreSQL 컨테이너 / Redis `134217728` bytes, `allkeys-lru` |
@@ -49,8 +49,8 @@ flowchart TD
         control -. "관리" .-> tools
     end
     subgraph host["32GB Windows · 서버"]
-        lan["192.168.0.78:80 · portproxy"]
-        subgraph linux["WSL2 Ubuntu · 172.18.1.139"]
+        lan["<lan-ip>:80 · portproxy"]
+        subgraph linux["WSL2 Ubuntu · <wsl-ip>"]
             nginx["Docker Nginx :80"]
             api["FastAPI :8000"]
             ui["Streamlit :8501"]
@@ -79,7 +79,7 @@ Nginx는 시험 중 켜 둔다. API와 UI가 외부에서 같은 80번 포트를
 ### 3.1. 먼저 서버 내부 확인
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background status all
 curl --max-time 5 -fsS -w '\n' http://127.0.0.1:8000/ready
@@ -92,7 +92,7 @@ docker compose ps nginx
 
 ### 3.2. Windows localhost 성공, LAN 실패
 
-Windows에서 `127.0.0.1/api/ready`는 성공했지만 `192.168.0.78:80`은 실패했다. `portproxy show all`에는 SSH 22 → WSL 22만 있었다. WSL 내부 서비스 상태와 Windows LAN 진입 경로를 나눠 확인한 이유다.
+Windows에서 `127.0.0.1/api/ready`는 성공했지만 `<lan-ip>:80`은 실패했다. `portproxy show all`에는 SSH 22 → WSL 22만 있었다. WSL 내부 서비스 상태와 Windows LAN 진입 경로를 나눠 확인한 이유다.
 
 32GB 관리자 PowerShell의 확인 명령:
 
@@ -108,18 +108,18 @@ Get-NetConnectionProfile
 16GB에서 아래 두 결과가 **TCP True + ready**가 된 뒤 부하를 시작했다.
 
 ```powershell
-Test-NetConnection 192.168.0.78 -Port 80
-Invoke-RestMethod http://192.168.0.78/api/ready
+Test-NetConnection <lan-ip> -Port 80
+Invoke-RestMethod http://<lan-ip>/api/ready
 ```
 
-첫 출력의 `SourceAddress=192.168.0.78`은 서버 자신의 검사였고, 별도 16GB 검사는 `.52`였다. 한 번은 부하 명령을 서버 WSL에서 실행해 ConnectTimeout이 났다. 이후 16GB PowerShell에서 같은 외부 진입점으로 실행했다.
+첫 출력의 `SourceAddress=<lan-ip>`은 서버 자신의 검사였고, 별도 16GB 검사는 `.52`였다. 한 번은 부하 명령을 서버 WSL에서 실행해 ConnectTimeout이 났다. 이후 16GB PowerShell에서 같은 외부 진입점으로 실행했다.
 
 ## 4. 생성기 설치와 실행 준비
 
-16GB 프로젝트 경로는 `C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc`다. 최초 준비의 명령은 아래와 같다. 이미 있는 venv는 재생성하지 않는다.
+16GB 프로젝트 경로는 `C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc`다. 최초 준비의 명령은 아래와 같다. 이미 있는 venv는 재생성하지 않는다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 py -3 -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -e ".[api,browser]"
@@ -188,7 +188,7 @@ early legacy profile은 context가 차면 방문을 대기시킨다. growth/burs
 ### 6.1. 3B는 UI 폭주와 별도인 API 캐시 압력
 
 ```powershell
-python scripts/bench_read_scenario.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/stage3b-observed
+python scripts/bench_read_scenario.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/stage3b-observed
 ```
 
 준비 24초 1RPS → 압력 48초 5RPS → 회복 48초 1RPS로 총 **24+240+48=312건**이다. 따라서 최고 5RPS여도 전체 평균은 약 2.6RPS다. 실제 모든 312건을 완료했고 다양한 요청 변형은 193개였다. 키 다양성이 실제 cache miss 수와 같다는 뜻은 아니다. 부하 뒤 지연 회복까지 확인했지만 최초 HTTPX와 후속 Locust/nGrinder는 헤더와 pacing이 달라 직접적인 전후 최적화 비교에 쓰지 않았다.
@@ -198,8 +198,8 @@ python scripts/bench_read_scenario.py --base-url http://192.168.0.78/api --brief
 API 기준값은 1RPS 60건과 10RPS 1,800건에서 오류·생략 0이었다. 이후 도구별 기본 샘플을 비교하는 대신 실제 공개 ID·URL·비율·예정 시각을 담은 공통 계획을 한 번 만들고 재사용했다.
 
 ```powershell
-python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
-python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --workload cache-pressure --rate 5 --duration 120 --seed 42 --output reports/performance/plans/cache-pressure-5rps.json
+python scripts/prepare_loadtest.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
+python scripts/prepare_loadtest.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --workload cache-pressure --rate 5 --duration 120 --seed 42 --output reports/performance/plans/cache-pressure-5rps.json
 ```
 
 이미 있는 계획을 다시 생성하지 않는다. 같은 출력 파일은 덮어쓰지 않으며 새 조건이면 새 파일을 쓴다. 계획 생성·Validate·엔진 사전 홈 조회는 캐시를 예열할 수 있다. 측정에서 제외해도 서버 상태에 영향이 없다는 뜻은 아니다.
@@ -221,7 +221,7 @@ python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/cache-pressure-reproduction | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/cache-pressure-reproduction --csv reports/performance/cache-pressure-reproduction/native --csv-full-history --html reports/performance/cache-pressure-reproduction/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/cache-pressure-reproduction --csv reports/performance/cache-pressure-reproduction/native --csv-full-history --html reports/performance/cache-pressure-reproduction/native.html --stop-timeout 15
 ```
 
 `--host`에는 `/api`를 붙이지 않는다. 계획의 경로에 이미 있다. 요청 계획이 끝나면 자동 종료하므로 별도 `--run-time`은 필요 없다. 각 실행은 새 출력 디렉터리에 보관한다.

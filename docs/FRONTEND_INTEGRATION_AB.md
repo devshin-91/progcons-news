@@ -30,9 +30,9 @@ B의 `build:ab`는 사실·관점·댓글 분포·워드클라우드를 함께 �
 32GB WSL에서 기존 venv를 활성화한 뒤:
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
-archive=/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.65-frontend-ab-integrated.zip
+archive=/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.65-frontend-ab-integrated.zip
 python - "$archive" <<'PY'
 import subprocess,sys,tempfile
 from pathlib import Path
@@ -55,7 +55,7 @@ PY
 재부팅 직후에도 시작할 수 있다. Docker 엔진이 실행 중인지 먼저 확인한다. Python venv와 Node.js는 서로 별개다. WSL에서 Windows용 npm을 호출하지 않도록 Node 경로와 플랫폼을 확인한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 docker info >/dev/null
 command -v node
@@ -75,7 +75,7 @@ docker compose -f compose.yaml ps db redis
 이제 프론트를 빌드하고 Nginx에 두 진입점을 연다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc/frontend
+cd /home/<user>/progcons-news-poc/frontend
 npm ci
 npm run build:ab
 cd ..
@@ -93,7 +93,7 @@ Get-NetIPAddress -InterfaceAlias 'Wi-Fi' -AddressFamily IPv4
 wsl -d Ubuntu ip -4 -o addr show eth0
 netsh interface portproxy show all
 # 아래 두 IP를 위에서 확인한 현재 값으로 바꾼다.
-netsh interface portproxy add v4tov4 listenaddress=192.168.0.78 listenport=8081 connectaddress=172.18.1.139 connectport=8081 protocol=tcp
+netsh interface portproxy add v4tov4 listenaddress=<lan-ip> listenport=8081 connectaddress=<wsl-ip> connectport=8081 protocol=tcp
 ```
 
 방화벽이 막는 경우 8081 TCP 인바운드를 시험하는 사설 네트워크 범위에 허용한다. 이전 IP를 현재 값으로 가정하지 않는다. 기존 80·SSH·nGrinder 포트는 변경하지 않는다. 8081이 다른 서비스에 사용 중이면 먼저 충돌을 해결한다.
@@ -103,7 +103,7 @@ netsh interface portproxy add v4tov4 listenaddress=192.168.0.78 listenport=8081 
 실측 동안 수집·분석·게시·DB retention 작업과 다른 부하기를 중지/동일 상태로 통제한다. 모델 호출 시험은 하지 않는다. 기존 `.env`를 덮어쓰지 않고 이번 셸에서 계측을 지정한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 export HOME_SHARED_SNAPSHOT_ENABLED=true
 export PROGCONS_UI_FORCE_API=false
@@ -185,7 +185,7 @@ python scripts/frontend_ab_server_check.py --plan frontend/dist-ab/ab-smoke-plan
 ```powershell
 python -m pip install -r requirements-frontend-ab.txt
 python -m playwright install chromium
-$server = '192.168.0.78'  # 현재 LAN IP로 수정
+$server = '<lan-ip>'  # 현재 LAN IP로 수정
 curl.exe --noproxy '*' --max-time 10 "http://${server}:8081/api/health"
 New-Item -ItemType Directory -Force reports/frontend-ab | Out-Null
 Invoke-WebRequest "http://${server}:8081/ab-smoke-plan.json" -OutFile reports/frontend-ab/smoke-plan.json

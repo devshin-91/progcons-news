@@ -53,8 +53,8 @@ python -m pytest -q tests/test_feed_cache.py tests/test_home_snapshot.py
 32GB WSL에서 기존 venv를 활성화한 뒤 실행한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
-python -m zipfile -e /mnt/c/Users/ckstn/Downloads/progcons-news-poc.zip /tmp/progcons-home-snapshot-0.16.54
+cd /home/<user>/progcons-news-poc
+python -m zipfile -e /mnt/c/Users/<user>/Downloads/progcons-news-poc.zip /tmp/progcons-home-snapshot-0.16.54
 python - <<'PY'
 import ast
 import shutil
@@ -113,7 +113,7 @@ curl --max-time 5 -fsS -w '\n' http://127.0.0.1/api/ready
 16GB PowerShell에서 연결을 확인한다.
 
 ```powershell
-Invoke-RestMethod http://192.168.0.78/api/ready
+Invoke-RestMethod http://<lan-ip>/api/ready
 ```
 
 브라우저로 2026-10-10 홈·분야·주요 이슈·상세 링크와 표시 개수를 확인한다. 화면 검증 뒤 부하기 외 브라우저 조작을 멈추고 아래 시험을 시작한다.
@@ -125,7 +125,7 @@ Invoke-RestMethod http://192.168.0.78/api/ready
 32GB WSL 새 터미널의 venv에서 기록을 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/locust-pressure-snapshot1-server.jsonl
 ```
 
@@ -133,7 +133,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-pressure-snapshot1 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-snapshot1 --csv reports/performance/locust-pressure-snapshot1/native --csv-full-history --html reports/performance/locust-pressure-snapshot1/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-snapshot1 --csv reports/performance/locust-pressure-snapshot1/native --csv-full-history --html reports/performance/locust-pressure-snapshot1/native.html --stop-timeout 15
 ```
 
 종료 후 32GB 기록을 3분 더 유지하고 Ctrl+C로 종료한다. 16GB 결과 폴더 ZIP과 32GB `logs/performance/locust-pressure-snapshot1-server.jsonl`을 보관한다. 계획은 변경하지 않았다면 다시 제출하지 않아도 된다.
@@ -159,7 +159,7 @@ docker compose exec -T redis redis-cli --scan --pattern 'progcons:home-v14-fixed
 활성 venv의 프로젝트 셸에서 실행한다. ready에서 0.16.54, cache 출력에서 false, warm 결과에서 status warmed / warmed 3을 확인한다. disabled/unavailable/superseded이면 시험을 시작하지 말고 해당 출력을 확인한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 export HOME_SHARED_SNAPSHOT_ENABLED=false
 python -m progcons.cli background restart api
 python -m progcons.cli background restart ui
@@ -175,7 +175,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-pressure-ab-off1 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-ab-off1 --csv reports/performance/locust-pressure-ab-off1/native --csv-full-history --html reports/performance/locust-pressure-ab-off1/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-ab-off1 --csv reports/performance/locust-pressure-ab-off1/native --csv-full-history --html reports/performance/locust-pressure-ab-off1/native.html --stop-timeout 15
 ```
 
 ### B. 32GB WSL — ON 준비와 기록
@@ -198,7 +198,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-pressure-ab-on1 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-ab-on1 --csv reports/performance/locust-pressure-ab-on1/native --csv-full-history --html reports/performance/locust-pressure-ab-on1/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-ab-on1 --csv reports/performance/locust-pressure-ab-on1/native --csv-full-history --html reports/performance/locust-pressure-ab-on1/native.html --stop-timeout 15
 ```
 
 보낼 파일은 16GB의 두 결과 폴더 ZIP과 32GB의 같은 이름 server.jsonl 두 개다. warm 명령의 결과와 ready 버전/설정 확인 출력도 남긴다. 이 한 쌍으로도 실행 순서/전역 캐시 이력을 완전히 제거하지 못하므로 변동이 크면 ON→OFF 순서의 추가 쌍을 검토한다. 최대 수용량이나 cold miss 동시 잠금 검증으로 확대하지 않는다. 응답 내용 확인은 아래 별도 절차로 수행한다.
@@ -256,7 +256,7 @@ python -m progcons.cli background restart ui
 python - <<'PY'
 import shutil
 from pathlib import Path
-root = Path('/home/ckstn/progcons-news-poc')
+root = Path('/home/<user>/progcons-news-poc')
 backup = root / 'backups/before-home-snapshot-0.16.54'
 files = ('src/progcons/feed_cache.py', 'src/progcons/config.py',
          'src/progcons/__init__.py', 'pyproject.toml')

@@ -1,4 +1,4 @@
-"""Separate a private research PoC from synthetic and licensed deployments."""
+"""Separate a private research deployment from synthetic and licensed deployments."""
 
 from __future__ import annotations
 

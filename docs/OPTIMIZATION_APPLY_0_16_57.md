@@ -39,7 +39,7 @@
 Windows Downloads에 `progcons-news-poc-0.16.57-optimized.zip`을 저장한다. 기존 0.16.55 또는 0.16.56 프로젝트에 적용할 수 있다. DB 복원·볼륨 삭제·init-db·의존성 추가가 필요하지 않다. 부하 시험을 종료하고 아래는 32GB WSL에서 실행한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 python -m progcons.cli background stop api
@@ -51,7 +51,7 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-archive = Path('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.57-optimized.zip')
+archive = Path('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.57-optimized.zip')
 with ZipFile(archive) as z:
     updater = z.read('progcons-news-poc/scripts/apply_read_init_update.py')
 with tempfile.TemporaryDirectory() as folder:
@@ -126,8 +126,8 @@ python scripts/check_ui_transport.py \
 16GB 노트북은 앱 서버를 실행하지 않는다. 기존 부하기 코드와 venv를 그대로 두면 된다. Windows PowerShell에서 다음 상태 확인만 가능하다.
 
 ```powershell
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 http://192.168.0.78/api/ready
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 http://192.168.0.78/_stcore/health
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 http://<lan-ip>/api/ready
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 http://<lan-ip>/_stcore/health
 ```
 
 32GB 로컬은 성공하지만 16GB가 timeout이면 Windows portproxy·LAN listener·방화벽·WSL 주소를 점검한다. [통신/시뮬레이션 상세](PERFORMANCE_SIMULATION_REFERENCE.md)를 따른다. 이전에 같은 IP여도 포트프록시 listener가 없어 규칙 삭제·재등록으로 해결한 사례가 있었다. UI/API 옵션 오류로 단정하지 않는다.

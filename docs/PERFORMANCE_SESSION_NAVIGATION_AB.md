@@ -39,7 +39,7 @@ B의 날짜는 상세 화면에서 날짜 위젯이 사라져도 보존해 다�
 Windows Downloads에 ZIP을 저장하고 실행한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 python -m progcons.cli background stop api
@@ -49,7 +49,7 @@ import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
-archive = Path('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.60-nav-slot-fix.zip')
+archive = Path('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.60-nav-slot-fix.zip')
 with ZipFile(archive) as z:
     updater = z.read('progcons-news-poc/scripts/apply_read_init_update.py')
 with tempfile.TemporaryDirectory() as folder:
@@ -67,7 +67,7 @@ PY
 같은 ZIP을 Downloads에 저장한다. 부하기5개 파일만 교체하고 서버용 .env·DB·서비스는 적용하지 않는다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 $archive = "$env:USERPROFILE\Downloads\progcons-news-poc-0.16.60-nav-slot-fix.zip"
 @'
 import sys
@@ -94,7 +94,7 @@ print('GENERATOR FILES UPDATED:', len(files))
 양쪽의 기존 앱 브라우저 탭을 닫는다. 새 라벨 navSmokeB1을 사용한다. 재시도 시 라벨·서버 파일·부하기 폴더 이름을 함께 새 값으로 바꾼다. 같은 라벨의 누적 기록이 줄거나0으로 돌아오기를 기다리지 않는다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 mkdir -p logs/performance reports/performance
 export HOME_SHARED_SNAPSHOT_ENABLED=true
@@ -136,11 +136,11 @@ curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
 ## 4. 16GB: 실제 브라우저 기능 점검
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://192.168.0.78/api/ready
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://192.168.0.78/_stcore/health
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://<lan-ip>/api/ready
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://<lan-ip>/_stcore/health
 .\venv\Scripts\python.exe scripts/check_session_navigation.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --expect-navigation session --run-label navSmokeB1 --headed `
   --output-dir reports/performance/nav-smokeB1
 ```
@@ -200,7 +200,7 @@ python -m progcons.cli background start ui --server.address=0.0.0.0 --server.hea
 별도32GB 모니터 터미널:
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python scripts/monitor_resources.py --view all --interval 5 \
   --output logs/performance/nav-A1-resources.jsonl
@@ -210,7 +210,7 @@ python scripts/monitor_resources.py --view all --interval 5 \
 
 ```powershell
 .\venv\Scripts\python.exe scripts/bench_streamlit_ui.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 `
   --screen-timing --expect-navigation links --run-label navA1 `
   --output-dir reports/performance/nav-A1

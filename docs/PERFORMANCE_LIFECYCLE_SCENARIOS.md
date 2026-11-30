@@ -23,7 +23,7 @@
 ## 2. 먼저 실행할 2단계: 시간대별 유입과 체류
 
 ```powershell
-python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --output-dir reports/performance/stage2-growth
+python scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --output-dir reports/performance/stage2-growth
 ```
 
 가상 하루의 도착 시각만 180초로 압축한다. 모든 방문이 같은 실험 시작 시각을 공유한다. **체류·클릭·네트워크 대기는 실제 초**이며 24시간 운영을 재현하는 시험은 아니다. 마지막 방문의 체류·클릭 때문에 총 실행은 180초보다 길 수 있다.
@@ -46,7 +46,7 @@ office/lurker는 홈 중심, explorer/deep_reader는 메뉴·상세를 조회한
 2단계 결과와 자원 회복을 확인한 다음 실행한다.
 
 ```powershell
-python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --scenario burst --headed --users 5 --visits 10 --timeline-seconds 120 --refreshes 3 --refresh-interval 2 --seed 42 --output-dir reports/performance/stage3a-burst
+python scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --scenario burst --headed --users 5 --visits 10 --timeline-seconds 120 --refreshes 3 --refresh-interval 2 --seed 42 --output-dir reports/performance/stage3a-burst
 ```
 
 120초를 준비 20%·집중 40%·회복 40% 구간으로 나누고 방문 도착을 각각 15%·70%·15% 확률로 배치한다. 적은 방문 수에서는 정확히 15/70/15로 나뉘지 않는다. 사전에 실제 홈의 첫 공개 관점 링크를 한 번 찾아 고정하며 hot_issue_reader 80%가 그 이슈를 공유한다. explorer 20%는 다른 탐색 경로를 사용한다. 체류 후 방문당 3번, 각 2초 간격으로 현재 페이지를 새로고침한다.
@@ -58,7 +58,7 @@ python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-
 3A와 동시에 실행하지 않는다. 아래는 낮은 시작 조건이다.
 
 ```powershell
-python scripts/bench_read_scenario.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/stage3b-cache-pressure
+python scripts/bench_read_scenario.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/stage3b-cache-pressure
 ```
 
 `rate`는 전체 최대 요청/초다. 준비 24초는 1 RPS, 압력 48초는 5 RPS, 회복 48초는 1 RPS로 **총 312개**를 계획한다. 사전 기준 홈 조회 1건은 집계에서 제외한다. 압력 구간의 80%는 홈 API의 유효한 `top_limit=1..20`, `category_limit=1..100` 조합을 순회하고, 20%는 기준 키를 조회한다. 준비·회복은 기준 키를 쓴다. 이 조건에서는 서로 다른 변형 키 192개와 기준 키 1개가 계획된다.

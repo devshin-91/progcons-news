@@ -36,7 +36,15 @@ def _ordering_worker(config, cycle_id, category, window, hints, mailbox, resume,
         analysis_start = time.time()
         (root / f"{category}.analysis").write_text(str(analysis_start), encoding="utf-8")
         if config["category_agent_execution_mode"] == "rolling_two":
-            time.sleep({"politics": .9, "international": .1, "society": .5}.get(category, .15))
+            if category == "politics" and os.environ.get("PROGCONS_TEST_REFILL_BARRIER"):
+                # Hold slot one until slot two is refilled. A paired barrier
+                # would deadlock here; process startup speed is irrelevant.
+                until = time.monotonic() + 30
+                while not (root / "society.analysis").exists():
+                    assert time.monotonic() < until, "The free analysis slot was not refilled"
+                    time.sleep(.02)
+            else:
+                time.sleep({"politics": .9, "international": .1, "society": .5}.get(category, .15))
         if category == "politics" and os.environ.get("PROGCONS_TEST_ADVANCE_FIRST_AGENT"):
             mailbox.put({"type": "progress", "category": category,
                          "payload": {"event": "agent_phase", "message": "_test_long_field"}})
@@ -203,6 +211,7 @@ def test_parallel_collection_is_bounded_then_all_analysis_is_sequential(tmp_path
 
 @pytest.mark.parametrize("first_failed", [False, True])
 def test_two_analysis_slots_refill_without_a_pair_barrier(tmp_path, monkeypatch, first_failed):
+    monkeypatch.setenv("PROGCONS_TEST_REFILL_BARRIER", "1")
     settings = _settings(tmp_path, mode="rolling_two").model_copy(update={"category_collection_workers": 2})
     factory = build_session_factory(settings.database_url)
     monkeypatch.setattr(agents, "_category_process", _prefetch_worker)

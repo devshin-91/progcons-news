@@ -123,7 +123,7 @@ def capture_lock(root):
     packages = {}
     for item in metadata.distributions():
         name = normalize(item.metadata['Name'])
-        if name in {'progcons-news-poc', 'pip', 'setuptools', 'wheel'}:
+        if name in {'progcons-news', 'progcons-news-poc', 'pip', 'setuptools', 'wheel'}:
             continue
         require(re.fullmatch(r'[a-z0-9][a-z0-9-]*', name), 'Invalid distribution name')
         require(re.fullmatch(r'[A-Za-z0-9.+!_-]+', item.version), 'Invalid distribution version')

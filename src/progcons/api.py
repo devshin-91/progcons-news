@@ -41,7 +41,7 @@ if settings.rights_profile == "research" or (
     ensure_explicit_database(settings)
 factory = build_session_factory(settings.database_url, create_schema=False)
 app = FastAPI(
-    title="Prog/Cons News Opinion API",
+    title="Prog & Cons News Opinion API",
     version=__version__,
     docs_url=None,
     redoc_url=None,

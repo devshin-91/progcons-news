@@ -1,5 +1,6 @@
 # Ubuntu·Windows 백그라운드 작업과 예약 실행
 
+> 2026-10-20: SEC 보안 패치 및 systemd/CD가 적용된 기존 호스트의 이름 변경은 [전용 이전 안내](PROJECT_RENAME_20261020.md)를 따른다. 아래 일반 설치·교체 절차를 해당 호스트에 그대로 실행하지 않는다.
 > 2026-10-06 / 0.16.46: 기본 운영 주기는 6시간(KST 00·06·12·18시)입니다. 아래의 3시간 설명은 `MANAGER_CYCLE_HOURS=3`을 명시한 기존 운영에 해당합니다. 최신 적용·실패 복구·페이지 진단은 [안내](READER_LOADING_AND_CREDIT_RECOVERY.md)를 따릅니다.
 
 > `.env.example`의 `RIGHTS_PROFILE=research`는 기존 비공개 수집·분석을 실행합니다. 외부 공개 전에는 [출처별 이용 조건](PORTFOLIO_RIGHTS.md)과 [임시 데이터 보관 정책](DATA_RETENTION.md)을 확인하세요. 가상 데모는 `RIGHTS_PROFILE=portfolio`입니다.
@@ -13,7 +14,7 @@ Windows 프로세스 API와 작업 스케줄러를 사용한다. 폴더 이동�
 [`poc` 터미널 바로가기](TERMINAL_SHORTCUTS.md)를 참고한다.
 
 ```bash
-cd /home/ubuntu/progcons-news-poc
+cd /home/ubuntu/progcons-news
 source venv/bin/activate
 python -m progcons.cli db-info
 python -m progcons.cli background status all

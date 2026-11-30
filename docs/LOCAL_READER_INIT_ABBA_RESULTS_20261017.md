@@ -30,7 +30,7 @@
 
 | 경로 | 역할 |
 |---|---|
-| 16GB → 192.168.0.78:80 → Windows portproxy → WSL 172.18.1.139:80 | 외부 요청 전달 |
+| 16GB → <lan-ip>:80 → Windows portproxy → WSL <wsl-ip>:80 | 외부 요청 전달 |
 | Nginx `/` 및 WebSocket → Streamlit 8501 | 실제 브라우저 부하 |
 | Nginx `/api/` → FastAPI 8000 | 상태 확인·API 및 응답 동일성 검사 |
 | Streamlit LocalBackend → 공통 조회 서비스 → Redis / PostgreSQL | 이번 양쪽 조건의 실제 내부 조회 경로 |
@@ -147,7 +147,7 @@ CPU 평균은 OFF 약 6.08%, ON 약 5.73%였으나 낮은 부하와 성긴 샘�
 32GB WSL에서 UI만 전환하는 명령:
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 export HOME_SHARED_SNAPSHOT_ENABLED=true

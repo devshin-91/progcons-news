@@ -90,7 +90,7 @@ curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
 별도 32GB WSL 터미널에서 모니터를 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python scripts/monitor_resources.py --view all --interval 5 \
   --output logs/performance/reader-init-A1-server.jsonl
@@ -114,7 +114,7 @@ import json
 from pathlib import Path
 
 run_id = "initA1"  # UI를 시작할 때 지정한 새 라벨과 정확히 일치시킨다.
-p = Path("/home/ckstn/progcons-news-poc/logs/performance/reader-init-ab-reads.jsonl")
+p = Path("/home/<user>/progcons-news-poc/logs/performance/reader-init-ab-reads.jsonl")
 rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()] if p.exists() else []
 count = sum(r.get("source") == "ui" and r.get("run_id") == run_id for r in rows)
 print("실행 이름:", run_id, "누적 UI 조회 수:", count)
@@ -132,9 +132,9 @@ PY
 ## 6. 16GB PowerShell에서 실행
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 .\venv\Scripts\python.exe scripts/bench_streamlit_ui.py `
-  --base-url http://192.168.0.78/ `
+  --base-url http://<lan-ip>/ `
   --briefing-date 2026-10-10 `
   --scenario growth --headed `
   --users 5 --visits 12 --timeline-seconds 180 --seed 42 `

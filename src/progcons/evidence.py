@@ -50,9 +50,9 @@ def repair_uniquely_mistyped_qualified_evidence(
 ) -> tuple[_OutputT, dict[str, str]]:
     """Repair an article-ID typo only when one valid evidence ID is possible.
 
-    The paragraph part must be identical and the numeric article ID must be one
-    edit away.  Ambiguous candidates and invalid paragraph IDs are deliberately
-    left untouched so the normal evidence validator can reject them.
+    Paragraphs must all exist in the same destination article and the numeric
+    article ID must be one edit away. Known article IDs, ambiguous candidates
+    and missing paragraphs remain untouched for the evidence validator.
     """
     if not hasattr(output, "model_dump") or not hasattr(type(output), "model_validate"):
         raise TypeError("output must be a Pydantic model")
@@ -74,20 +74,30 @@ def repair_uniquely_mistyped_qualified_evidence(
         if match:
             valid_parts.append((valid_id, match.group(1), match.group(2)))
 
-    replacements: dict[str, str] = {}
+    # Treat all references to one article as a group. Per-paragraph matching
+    # could otherwise assign P001 and P002 to two different real articles.
+    groups: dict[str, set[str]] = {}
     for invalid_id in sorted(collect(payload) - valid_ids):
         match = _QUALIFIED_EVIDENCE_FULL_RE.fullmatch(invalid_id)
         if not match:
             continue
         invalid_article_id, paragraph_id = match.groups()
-        candidates = [
-            valid_id
-            for valid_id, article_id, valid_paragraph_id in valid_parts
-            if valid_paragraph_id == paragraph_id
-            and _is_single_edit(invalid_article_id, article_id)
-        ]
+        groups.setdefault(invalid_article_id, set()).add(paragraph_id)
+
+    known_articles = {article_id for _, article_id, _ in valid_parts}
+    replacements: dict[str, str] = {}
+    for invalid_article_id, paragraph_ids in sorted(groups.items()):
+        # A known article with a nonexistent paragraph is not an article typo.
+        if invalid_article_id in known_articles:
+            continue
+        candidates = [article_id for article_id in sorted(known_articles)
+                      if _is_single_edit(invalid_article_id, article_id)
+                      and all(f"A{article_id}:{p}" in valid_ids for p in paragraph_ids)]
         if len(candidates) == 1:
-            replacements[invalid_id] = candidates[0]
+            for paragraph_id in sorted(paragraph_ids):
+                replacements[f"A{invalid_article_id}:{paragraph_id}"] = (
+                    f"A{candidates[0]}:{paragraph_id}"
+                )
 
     if not replacements:
         return output, {}
@@ -194,6 +204,22 @@ def topic_evidence_ids(output: TopicAnalysisOutput) -> set[str]:
     for item in output.source_differences:
         ids.update(item.evidence_ids)
     return ids
+
+
+def topic_reference_errors(
+    output: TopicAnalysisOutput, valid_ids: set[str],
+) -> tuple[set[str], set[int]]:
+    """Validate both evidence membership and each source's article linkage."""
+    invalid = topic_evidence_ids(output) - valid_ids
+    article_ids = {int(match.group(1)) for value in valid_ids
+                   if (match := _QUALIFIED_EVIDENCE_FULL_RE.fullmatch(value))}
+    invalid_articles = set()
+    for source in output.source_differences:
+        if source.article_id not in article_ids or any(
+            not value.startswith(f"A{source.article_id}:") for value in source.evidence_ids
+        ):
+            invalid_articles.add(source.article_id)
+    return invalid, invalid_articles
 
 
 def qualify(article_id: int, evidence_id: str) -> str:

@@ -43,7 +43,7 @@ runner 2026-10-17.3은 세그먼트가 있으면 DateInput의 보이는 필드�
 ZIP을 16GB Windows Downloads에 저장하고 프로젝트 PowerShell에서 실행한다. 기존 부하기 두 파일은 시각을 붙인 백업 폴더에 보존한다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 $archive = "$env:USERPROFILE\Downloads\progcons-news-poc-0.16.61-date-runner.zip"
 @'
 import sys
@@ -77,7 +77,7 @@ print는 PowerShell 한글 파이프 인코딩 문제를 피하려고 영문이�
 
 ```powershell
 .\venv\Scripts\python.exe scripts/check_session_navigation.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --expect-navigation session --run-label navSmokeB3 --headed `
   --output-dir reports/performance/nav-smokeB3-datefix1
 ```

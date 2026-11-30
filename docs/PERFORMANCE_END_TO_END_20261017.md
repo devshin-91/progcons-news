@@ -25,11 +25,11 @@ WSL2 Ubuntu는 Linux 프로세스·Docker·Nginx 구성과 운영 명령을 연�
 |---|---|
 | 32GB 물리 노트북 | Windows 호스트 + WSL2 Ubuntu, 서비스와 자원 기록 |
 | WSL 관측 자원 | RAM 약 15,915MiB, 논리 CPU 12개. 물리 32GB 전체와 구분 |
-| 32GB 프로젝트 | `/home/ckstn/progcons-news-poc`, 기존 `venv` |
+| 32GB 프로젝트 | `/home/<user>/progcons-news-poc`, 기존 `venv` |
 | 16GB 노트북 | Windows 네이티브 venv, Playwright/Locust/nGrinder 부하 발생 |
-| 16GB 프로젝트 | `C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc` |
-| 외부 진입점 | 당시 Windows Wi-Fi `192.168.0.78:80` |
-| WSL 주소 | 당시 `172.18.1.139:80`, 재시작 후 다시 확인 |
+| 16GB 프로젝트 | `C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc` |
+| 외부 진입점 | 당시 Windows Wi-Fi `<lan-ip>:80` |
+| WSL 주소 | 당시 `<wsl-ip>:80`, 재시작 후 다시 확인 |
 | Nginx | Docker 컨테이너, WSL에 80번 publish |
 | API / UI | WSL 호스트 Python, FastAPI 8000 / Streamlit 8501 |
 | PostgreSQL / Redis | Docker 컨테이너, 같은 WSL 서버 |
@@ -55,14 +55,14 @@ Nginx를 끄고 시험하지 않았다. 외부 요청은 모두 80번으로 오�
 
 ## 3. 통신 장애와 해결 순서
 
-처음 LAN 연결에서는 공인 대역의 유선 IP가 보였고, 유선을 뺀 뒤 실제 연결된 Wi-Fi 주소 192.168.0.78을 사용했다. WSL 가상 어댑터의 172.* 주소나 게이트웨이 없는 192.168.56.1을 외부 노트북의 일반 진입점으로 쓰지 않았다.
+처음 LAN 연결에서는 공인 대역의 유선 IP가 보였고, 유선을 뺀 뒤 실제 연결된 Wi-Fi 주소 <lan-ip>을 사용했다. WSL 가상 어댑터의 172.* 주소나 게이트웨이 없는 192.168.56.1을 외부 노트북의 일반 진입점으로 쓰지 않았다.
 
 ### 3.1. 아래에서 위로 확인
 
 32GB WSL에서 백엔드·UI·Nginx를 차례로 확인했다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background status api
 python -m progcons.cli background status ui
@@ -81,22 +81,22 @@ wsl -d Ubuntu ip -4 -o addr show eth0
 netsh interface portproxy show all
 Get-Service iphlpsvc
 Get-NetTCPConnection -State Listen -LocalPort 80 -ErrorAction SilentlyContinue
-Test-NetConnection 172.18.1.139 -Port 80
-Test-NetConnection 192.168.0.78 -Port 80
+Test-NetConnection <wsl-ip> -Port 80
+Test-NetConnection <lan-ip> -Port 80
 ```
 
 재부팅 뒤 portproxy 목록에는 규칙이 있었지만 실제 Listen에는 localhost만 남은 사례가 있었다. WSL:80은 성공하고 Windows 자신의 LAN:80은 실패했으므로 UI/API의 백그라운드 옵션보다는 Windows LAN 수신 경로를 먼저 고쳤다. 당시 아래 80번 규칙만 삭제·재등록해 복구했다. IP가 달라졌다면 현재 주소로 바꿔야 한다.
 
 ```powershell
-netsh interface portproxy delete v4tov4 listenaddress=192.168.0.78 listenport=80
-netsh interface portproxy add v4tov4 listenaddress=192.168.0.78 listenport=80 connectaddress=172.18.1.139 connectport=80 protocol=tcp
+netsh interface portproxy delete v4tov4 listenaddress=<lan-ip> listenport=80
+netsh interface portproxy add v4tov4 listenaddress=<lan-ip> listenport=80 connectaddress=<wsl-ip> connectport=80 protocol=tcp
 ```
 
 16GB에서 최종 확인한다.
 
 ```powershell
-curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://192.168.0.78/api/ready
-curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://192.168.0.78/_stcore/health
+curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://<lan-ip>/api/ready
+curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://<lan-ip>/_stcore/health
 ```
 
 API HTTP 200/ready, UI HTTP 200/ok를 확인한 뒤 부하를 시작한다. ping 실패만으로 HTTP 불가를 확정하지 않는다. 방화벽·공유기 격리 여부는 이 계층 확인 뒤 조사한다. 기존 SSH 22 규칙은 건드리지 않았다.
@@ -156,13 +156,13 @@ users는 동시 요청 상한이지 RPS나 실제 방문자 수가 아니다. �
 아래는 16GB의 프로젝트 venv에서 쓰는 예시다. 결과 디렉터리는 매 실행 새 이름을 쓴다. 처음부터 모든 시험을 반복할 필요는 없다.
 
 ```powershell
-.\venv\Scripts\python.exe -m progcons.cli bench-read-api --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/example-api-requests.csv --output-json reports/performance/example-api-summary.json
+.\venv\Scripts\python.exe -m progcons.cli bench-read-api --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/example-api-requests.csv --output-json reports/performance/example-api-summary.json
 
-.\venv\Scripts\python.exe scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --output-dir reports/performance/example-growth
+.\venv\Scripts\python.exe scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --output-dir reports/performance/example-growth
 
-.\venv\Scripts\python.exe scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --scenario burst --headed --users 8 --visits 10 --timeline-seconds 120 --refreshes 3 --refresh-interval 2 --seed 42 --output-dir reports/performance/example-burst
+.\venv\Scripts\python.exe scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --scenario burst --headed --users 8 --visits 10 --timeline-seconds 120 --refreshes 3 --refresh-interval 2 --seed 42 --output-dir reports/performance/example-burst
 
-.\venv\Scripts\python.exe scripts/bench_read_scenario.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/example-pressure
+.\venv\Scripts\python.exe scripts/bench_read_scenario.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 5 --rate 5 --duration 120 --seed 42 --output-dir reports/performance/example-pressure
 ```
 
 기존 early 프로파일은 도착을 대기열에 넣지만 새로운 scenario는 도착 순간 상한에 도달하면 capacity skip을 기록한다. 같은 이름의 부하라도 runner revision과 도착 정책을 함께 저장한다.
@@ -186,8 +186,8 @@ Locust만 쓰면 Chromium이 필요 없고, 브라우저 시험에 nGrinder가 �
 다음은 완료한 시험의 재현 예시다. 기존 계획을 양쪽 엔진에서 재사용하고 이미 존재하는 경로를 덮어쓰지 않는다. `--host`에는 `/api` 없는 origin을 넣으며 API 경로는 계획 안에 들어 있다.
 
 ```powershell
-.\venv\Scripts\python.exe scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
-.\venv\Scripts\python.exe -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/example-locust-mixed --csv reports/performance/example-locust-mixed/native --csv-full-history --html reports/performance/example-locust-mixed/native.html --stop-timeout 15
+.\venv\Scripts\python.exe scripts/prepare_loadtest.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
+.\venv\Scripts\python.exe -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/example-locust-mixed --csv reports/performance/example-locust-mixed/native --csv-full-history --html reports/performance/example-locust-mixed/native.html --stop-timeout 15
 ```
 
 별도 `--run-time` 없이 계획 소진 후 종료한다. 시작 전 홈 GET은 집계에서 제외되며 캐시 예열 효과가 있다. 처음 `locust --version` 종료 때 나온 `greenlet is being finalized`는 측정 요청 실패와 구분했다. 본 시험은 requests·summary·run·native 결과로 판정한다.

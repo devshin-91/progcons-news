@@ -41,7 +41,7 @@ ZIP을 32GB Windows Downloads에 저장한다. 아래는 WSL Ubuntu에서 **같�
 ### 4-1. 서비스 중지·업데이트
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 python -m progcons.cli background stop api
@@ -51,7 +51,7 @@ import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
-archive = Path('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.60-nav-slot-fix.zip')
+archive = Path('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.60-nav-slot-fix.zip')
 with ZipFile(archive) as z:
     updater = z.read('progcons-news-poc/scripts/apply_read_init_update.py')
 with tempfile.TemporaryDirectory() as folder:
@@ -112,16 +112,16 @@ UI ok이면16GB로 이동한다. 이 기능 점검은 무부하/회복3분 모�
 파일을 다시 교체하거나 패키지를 재설치할 필요가 없다. 먼저통신을확인한다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://192.168.0.78/api/ready
-curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://192.168.0.78/_stcore/health
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://<lan-ip>/api/ready
+curl.exe --noproxy "*" --connect-timeout 5 --max-time 10 -f http://<lan-ip>/_stcore/health
 ```
 
 API0.16.60·UI ok이면 실행한다.
 
 ```powershell
 .\venv\Scripts\python.exe scripts/check_session_navigation.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --expect-navigation session --run-label navSmokeB2 --headed `
   --output-dir reports/performance/nav-smokeB2
 ```

@@ -38,9 +38,9 @@
 ```bash
 (
 set -eu
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
-archive=/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.62-performance-consolidated.zip
+archive=/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.62-performance-consolidated.zip
 
 python - "$archive" <<'PY'
 import ast
@@ -118,8 +118,8 @@ curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
 ## 4. 16GB에서 확인만 하기
 
 ```powershell
-curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://192.168.0.78/api/ready
-curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://192.168.0.78/_stcore/health
+curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://<lan-ip>/api/ready
+curl.exe --noproxy '*' --connect-timeout 5 --max-time 10 -i http://<lan-ip>/_stcore/health
 ```
 
 API ready 0.16.62·UI ok를 확인한다. 브라우저 한 탭으로 메뉴→상세→뒤로가기→날짜→테마→새로고침을 간단히 확인한다. 이번은 계측 OFF의 적용 확인이며 과거의 모든 부하를 다시 돌리는 단계가 아니다. 완료 뒤 앱 탭을 켜두면 평소처럼 자동 갱신이 발생할 수 있다.

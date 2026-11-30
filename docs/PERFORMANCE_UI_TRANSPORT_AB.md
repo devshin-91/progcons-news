@@ -24,7 +24,7 @@ flowchart TD
     service --> db["PostgreSQL · 미스 / 장애 시"]
 ```
 
-`PROGCONS_UI_FORCE_API=true`는 A, false는 B다. 미지정이면 `PROGCONS_API_URL`이 있을 때 API, 없으면 로컬이다. 데모 모드는 별도다. 이번 시험은 research의 실제 복원 DB를 사용하며 기존 실행 프로필은 유지한다. A의 내부 API URL을 `http://127.0.0.1:8000`으로 고정하고 **16GB는 A/B 모두 같은 LAN Nginx `http://192.168.0.78/`로 접속**한다.
+`PROGCONS_UI_FORCE_API=true`는 A, false는 B다. 미지정이면 `PROGCONS_API_URL`이 있을 때 API, 없으면 로컬이다. 데모 모드는 별도다. 이번 시험은 research의 실제 복원 DB를 사용하며 기존 실행 프로필은 유지한다. A의 내부 API URL을 `http://127.0.0.1:8000`으로 고정하고 **16GB는 A/B 모두 같은 LAN Nginx `http://<lan-ip>/`로 접속**한다.
 
 B는 캐시를 없앤 raw SQL 모드가 아니다. 순수 SQL 우회는 캐시/조회 비용까지 함께 바뀌므로 별도 실험으로 분리한다. 현재 공개 UI의 홈과 상세가 첫 비교 범위다.
 
@@ -61,7 +61,7 @@ DB 재복원, Redis FLUSH, 새 수집·분석, Locust/nGrinder 재설치는 필�
 Downloads에 최신 ZIP을 `progcons-news-poc-0.16.55-ui-ab.zip`으로 저장한다. 아래는 원래 서버 위치 기준이다. 현재 코드가 이미 0.16.55라면 지정한 11개 파일이 ZIP과 모두 일치하는지 검사하고 재적용 없이 종료한다. 버전만 0.16.55이고 파일이 다르면 불일치 목록을 표시하고 중단한다. 다른 기준 버전에서 버전 검사를 삭제하거나 값을 임의로 바꾸지 않는다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 python -m progcons.cli background stop api
@@ -73,7 +73,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 target = Path.cwd()
-archive = Path('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.55-ui-ab.zip')
+archive = Path('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.55-ui-ab.zip')
 files = ('streamlit_app.py', 'src/progcons/api.py', 'src/progcons/ui_support.py',
          'src/progcons/config.py', 'src/progcons/read_trace.py',
          'src/progcons/__init__.py', 'pyproject.toml',
@@ -131,7 +131,7 @@ PY
 이미 ZIP을 덮어썼거나 부분 적용한 경우, 다른 프로젝트 폴더·이전 버전에서 실행한 경우 모두 가능하다. 아래 읽기 전용 확인으로 실제 값을 본다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python - <<'PY'
 import tomllib
 from pathlib import Path
@@ -145,7 +145,7 @@ files = ('streamlit_app.py', 'src/progcons/api.py', 'src/progcons/ui_support.py'
          'src/progcons/__init__.py', 'pyproject.toml',
          'scripts/check_ui_transport.py', 'scripts/compare_ui_transport.py',
          'tests/test_ui_connection.py', 'tests/test_ui_transport_ab.py')
-with ZipFile('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.55-ui-ab.zip') as z:
+with ZipFile('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.55-ui-ab.zip') as z:
     print('ZIP 버전:', tomllib.loads(z.read('progcons-news-poc/pyproject.toml').decode())['project']['version'])
     different = [name for name in files if 'progcons-news-poc/' + name not in z.namelist()
                  or not (root / name).is_file()
@@ -161,7 +161,7 @@ PY
 새 ZIP도 해당 노트북 Downloads에 둔다. 프로젝트 루트 PowerShell에서 실행한다. 백업 폴더가 이미 있으면 기존 작업을 확인하고 이 적용을 반복하지 않는다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 $unpacked = Join-Path $env:TEMP 'progcons-ui-ab-0.16.55'
 Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\progcons-news-poc-0.16.55-ui-ab.zip" -DestinationPath $unpacked -Force
 $sourceRoot = Join-Path $unpacked 'progcons-news-poc'
@@ -224,7 +224,7 @@ warm-feed-cache는 generation을 갱신하고 현재 날짜 홈을 준비한다.
 별도 32GB WSL 터미널에서 새 서버 기록을 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/ui-transport-A1-server.jsonl
 ```
@@ -234,7 +234,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 ## 6. 16GB 브라우저 실행 — A1 예시
 
 ```powershell
-python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --run-label A1 --output-dir reports/performance/ui-transport-A1
+python scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --scenario growth --headed --users 5 --visits 12 --timeline-seconds 180 --seed 42 --run-label A1 --output-dir reports/performance/ui-transport-A1
 ```
 
 run-label은 실행 식별용이며 **서버의 모드를 원격 변경하거나 증명하는 옵션이 아니다.** 실제 모드는 서버 trace로 확인한다. 기존 결과 파일이 있으면 새 폴더명을 사용한다. 생성기 0.16.55 패키지를 전체 설치할 필요는 없으며 UI runner 버전은 `2026-10-16.2`로 표시된다. 공통 API 계획 버전의 같은 문자열과는 별개다.

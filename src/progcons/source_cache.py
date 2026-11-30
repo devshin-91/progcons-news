@@ -104,7 +104,10 @@ def prune_source_cache(
                 if cleaned is not None:
                     setattr(row, column.key, cleaned)
                     cleaned_legacy_bundles += 1
+    from .frozen_inputs import prune
+    expired_snapshots = prune(settings, now=current.timestamp())
     return {
+        "expired_analysis_input_snapshots": expired_snapshots,
         "cutoff": cutoff.isoformat(),
         "decision_cutoff": decisions_cutoff.isoformat(),
         "deleted_unlinked_articles": deleted_articles,

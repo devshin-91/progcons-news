@@ -49,7 +49,7 @@
 양쪽의 기존 앱 브라우저 탭을 닫는다. 새로운 실행 라벨은 screenGrowth1이다. 이미 이 이름으로 시도한 결과가 있으면 라벨·파일 이름을 함께 새 값으로 바꾼다. 기존 로그의 누적 수치가 줄거나 0으로 되돌아오기를 기다리지 않는다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 mkdir -p reports/performance logs/performance
 
@@ -101,7 +101,7 @@ health는 화면 조회가 아니다. CLI의 버전만으로 UI의 실제 지연
 ## 5. 32GB WSL: 별도 모니터 터미널
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python scripts/monitor_resources.py --view all --interval 5 \
   --output logs/performance/screen-growth1-resources.jsonl
@@ -114,9 +114,9 @@ python scripts/monitor_resources.py --view all --interval 5 \
 32GB 모니터의 무부하 기록 3분이 끝나면 PowerShell에서 실행한다. 16GB 파일은 이미 0.16.58 계측용으로 갱신했으므로 다시 덮어쓸 필요가 없다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 .\venv\Scripts\python.exe scripts/bench_streamlit_ui.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --scenario growth --headed --users 5 --visits 12 `
   --timeline-seconds 180 --seed 42 `
   --screen-timing --run-label screenGrowth1 `

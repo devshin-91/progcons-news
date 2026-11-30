@@ -71,7 +71,7 @@ UI의 두 점선은 설정에 따른 대안이다. 현재 `PROGCONS_UI_FORCE_API
 **32GB의 WSL Ubuntu Bash**에서 실행한다. 현재 복원한 DB는 유지한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background status all
 curl --max-time 5 -fsS http://127.0.0.1:8000/ready
@@ -99,7 +99,7 @@ app_pid=12345
 readlink -f "/proc/$app_pid/cwd"
 ```
 
-작업 디렉터리가 `/home/ckstn/progcons-news-poc` 또는 그 아래인지 확인한다. 다른 복사본에서 실행했다면 실제 앱 프로젝트의 모니터를 사용한다. Windows에서 실행 중인 앱은 이 WSL 모니터의 탐색 대상이 아니다. 아무것도 안 보이고 HTTP도 실패한다면 앱이 실행되지 않았거나 시작 직후 종료됐을 가능성이 있다.
+작업 디렉터리가 `/home/<user>/progcons-news-poc` 또는 그 아래인지 확인한다. 다른 복사본에서 실행했다면 실제 앱 프로젝트의 모니터를 사용한다. Windows에서 실행 중인 앱은 이 WSL 모니터의 탐색 대상이 아니다. 아무것도 안 보이고 HTTP도 실패한다면 앱이 실행되지 않았거나 시작 직후 종료됐을 가능성이 있다.
 
 **실행 중인 앱이 없음을 확인한 경우에만**, DB 준비·복원이 끝난 상태에서 해당 start 명령을 사용한다. 이미 같은 포트를 쓰는 앱을 중복 시작하지 않는다. Nginx 관련 `.env` 확인과 상세 진단은 [상세 6.3절](PERFORMANCE_SIMULATION_REFERENCE.md#63-wsl-안에서-apiui--nginx-순서로-준비)을 따른다.
 
@@ -120,11 +120,11 @@ API/UI 로그에서 준비 완료를 확인한 뒤 위 curl 확인을 다시 한
 다음은 **16GB Windows 일반 PowerShell**에서 확인한다. 주소는 실제 서버 Windows의 LAN IPv4로 바꾼다.
 
 ```powershell
-Test-NetConnection 192.168.0.78 -Port 80
-Invoke-RestMethod http://192.168.0.78/api/ready
+Test-NetConnection <lan-ip> -Port 80
+Invoke-RestMethod http://<lan-ip>/api/ready
 ```
 
-16GB 브라우저로 `http://192.168.0.78/`도 열어 실제 게시물·날짜를 확인한다. 서버 WSL 안에서 정상이지만 여기서 실패하면 Windows LAN IP·portproxy의 WSL 목적지 IP·방화벽·공유기 격리를 확인한다. 이 단계가 성공하기 전에는 부하 테스트로 넘어가지 않는다.
+16GB 브라우저로 `http://<lan-ip>/`도 열어 실제 게시물·날짜를 확인한다. 서버 WSL 안에서 정상이지만 여기서 실패하면 Windows LAN IP·portproxy의 WSL 목적지 IP·방화벽·공유기 격리를 확인한다. 이 단계가 성공하기 전에는 부하 테스트로 넘어가지 않는다.
 
 ### 서버에서 관측할 것은 우선 세 가지
 
@@ -157,7 +157,7 @@ python -m pip install -e ".[api,browser]"
 서버 IP·실제 게시물이 있는 날짜로 바꾼다. 첫 홈 사전 조회가 캐시를 채울 수 있으므로 차가운 캐시 실험으로 해석하지 않는다.
 
 ```powershell
-python -m progcons.cli bench-read-api --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 1 --rate 1 --duration 180 --samples-csv reports/performance/baseline-requests.csv --output-json reports/performance/baseline-summary.json
+python -m progcons.cli bench-read-api --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 1 --rate 1 --duration 180 --samples-csv reports/performance/baseline-requests.csv --output-json reports/performance/baseline-summary.json
 ```
 
 공개 이슈가 발견되고 오류 없이 끝나는지 먼저 확인한다. `published_topics=0`이면 빈 홈만 측정한 것이므로 데이터·날짜부터 확인한다.
@@ -165,7 +165,7 @@ python -m progcons.cli bench-read-api --base-url http://192.168.0.78/api --brief
 ### 두 번째 실험: 20명·초당 10요청 목표
 
 ```powershell
-python -m progcons.cli bench-read-api --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/load-requests.csv --output-json reports/performance/load-summary.json
+python -m progcons.cli bench-read-api --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --users 20 --rate 10 --duration 180 --samples-csv reports/performance/load-requests.csv --output-json reports/performance/load-summary.json
 ```
 
 이는 목표 요청 조건이며 실제 동시 HTTP 요청 수·TPS는 결과에서 확인한다. WebSocket 세션 20개를 뜻하지 않는다. 실험을 반복하면 출력 파일명을 바꾼다.
@@ -174,7 +174,7 @@ python -m progcons.cli bench-read-api --base-url http://192.168.0.78/api --brief
 
 ```powershell
 python -m playwright install chromium
-python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-date 2026-10-10 --profile early --headed --users 1 --visits 1 --output-dir reports/performance/ui-smoke
+python scripts/bench_streamlit_ui.py --base-url http://<lan-ip>/ --briefing-date 2026-10-10 --profile early --headed --users 1 --visits 1 --output-dir reports/performance/ui-smoke
 ```
 
 우선 실제 클릭을 눈으로 확인한다. Windows 10 생성기에서는 현재 Playwright의 공식 OS 지원 범위를 확인해야 하며 최신 Chromium 실행을 보장하지 않는다. API부터 진행할 수 있다. 정상 확인 후에는 [2·3단계 안내](PERFORMANCE_LIFECYCLE_SCENARIOS.md)의 새 `--scenario`를 사용한다. 상세 참고의 `--profile growth|burst`는 기존 고정 간격 실행 방식이다. 새 API 읽기 압력 도구도 추가했으며 커뮤니티 쓰기 시뮬레이터는 포함하지 않았다.
@@ -197,4 +197,4 @@ python scripts/bench_streamlit_ui.py --base-url http://192.168.0.78/ --briefing-
 - 8000·8501 직접 비교: [상세 6.8절](PERFORMANCE_SIMULATION_REFERENCE.md#68-80008501-직접-접속은-선택-비교-실험). 첫 테스트에는 불필요하다.
 - 요청 CSV·p95/p99·캐시 지표 해석: [상세 3~4절](PERFORMANCE_SIMULATION_REFERENCE.md#3-api-읽기-기준값-측정-ec2-ssh-터널-예시). 해당 절의 SSH 주소는 EC2용이며 로컬에서는 이 문서의 LAN URL을 쓴다.
 
-이번 추가는 생성기 시나리오 코드와 실행 문서다. 서버 애플리케이션·DB·모니터 코드는 유지했다. 기존 검증 이력은 상세 참고에 남겼고 신규 검증 범위는 2·3단계 안내에 기록했다. 표의 서버 주소 `.20`은 일반 예시이며 현재 실험에서 확인한 서버 주소는 **192.168.0.78**이다.
+이번 추가는 생성기 시나리오 코드와 실행 문서다. 서버 애플리케이션·DB·모니터 코드는 유지했다. 기존 검증 이력은 상세 참고에 남겼고 신규 검증 범위는 2·3단계 안내에 기록했다. 표의 서버 주소 `.20`은 일반 예시이며 현재 실험에서 확인한 서버 주소는 **<lan-ip>**이다.

@@ -22,6 +22,7 @@ from .collection import collect_all
 from .comment_candidates import collect_naver_comment_candidates
 from .comments import import_comment_inbox, import_comments, load_comment_items
 from .config import PROJECT_ENV_FILE, PROJECT_ROOT, Settings, ensure_explicit_database
+from .control_cli import app as lifecycle_app
 from .control_plane import agent_advice, health_report
 from .db import build_session_factory, session_scope
 from .decision_ledger import decision_audit, decision_summary
@@ -78,7 +79,8 @@ from .scheduler import run_scheduler
 from .source_cache import prune_source_cache
 from .topics import discover_topics
 
-app = typer.Typer(no_args_is_help=True, help="Prog/Cons 뉴스 이슈 탐지 PoC")
+app = typer.Typer(no_args_is_help=True, help="Prog & Cons 뉴스 이슈 탐지")
+app.add_typer(lifecycle_app, name="control")
 
 
 @app.command(
@@ -86,13 +88,13 @@ app = typer.Typer(no_args_is_help=True, help="Prog/Cons 뉴스 이슈 탐지 PoC
 )
 def background_command(
     ctx: typer.Context,
-    action: Annotated[str, typer.Argument(help="start, status, logs, stop, restart (api/ui 전용)")],
+    action: Annotated[str, typer.Argument(help="start, status, logs, stop, restart, recover, cleanup, fresh, pause, resume, budget (schedule 복구·정리·유료 호출 한도)")],
     job: Annotated[
         str,
-        typer.Argument(help="pipeline, prepare-feed, schedule, manager (1회), research, api, ui (status는 all 가능)"),
+        typer.Argument(help="pipeline, prepare-feed, schedule, manager, research, api, ui; db/redis/nginx는 status/logs, status all 가능"),
     ],
 ) -> None:
-    """Linux/Windows 백그라운드 작업을 시작·조회·로그 확인·종료·재시작한다."""
+    """기존 작업 명령을 유지하며 Linux 서비스와 로컬/Windows 실행을 통합 제어한다."""
     if os.name == "nt":
         from .windows_background import BackgroundError, run_background
 
@@ -385,15 +387,23 @@ def _progress_printer(event: dict) -> None:
     elif kind == "analysis_detail":
         typer.echo(f"    └ {event['message']}", err=True)
     elif kind == "topic_done":
+        index, total = event.get("index"), event.get("total")
+        label = f"분석 {index}/{total}" if index is not None and total is not None else "분석"
+        duration = event.get("duration_seconds")
+        timing = f" ({_duration(duration)})" if duration is not None else ""
+        if event["status"] == "waiting_batch":
+            detail = " · 저장된 분석 요청 처리 대기 · 완료 시각 미정"
+        elif event.get("eta_seconds") is not None:
+            detail = f" · 예상 남은 시간 {_duration(event['eta_seconds'])}"
+        else:
+            detail = ""
         typer.echo(
-            f"  [분석 {event['index']}/{event['total']}] "
-            f"topic_id={event['topic_id']} {event['status']} "
-            f"({_duration(event['duration_seconds'])}) · "
-            f"예상 남은 시간 {_duration(event['eta_seconds'])}",
+            f"  [{label}] topic_id={event['topic_id']} {event['status']}{timing}{detail}",
             err=True,
         )
-        if event.get("reason"):
-            typer.echo(f"    └ 사유: {event['reason']}", err=True)
+        reason = event.get("reason") or event.get("message")
+        if reason:
+            typer.echo(f"    └ 사유: {reason}", err=True)
     elif kind == "release_done":
         typer.echo(
             "  릴리스 처리 완료: "
@@ -454,7 +464,10 @@ def manager_run(progress: bool = True) -> None:
 @app.command("manager-status")
 def manager_status() -> None:
     from .category_agents import manager_dashboard
-    _, factory = read_context()
+    from .worker_settings import read_worker_settings
+    settings = read_worker_settings()
+    ensure_explicit_database(settings)
+    factory = build_session_factory(settings.database_url, create_schema=False)
     typer.echo(json.dumps(manager_dashboard(factory), ensure_ascii=False, indent=2, default=str))
 
 
@@ -1088,6 +1101,12 @@ def inspect_feed(release_id: int, brief: bool = False,
                     fields = input_change_fields(job, current)
                     row["input_check"] = {"status": "changed" if fields else "current",
                                           "changed_fields": fields}
+                    from .frozen_inputs import load
+                    try:
+                        frozen = load(settings, job.input_hash)
+                        row["input_check"]["frozen"] = "available" if frozen is not None else "missing"
+                    except ValueError as exc:
+                        row["input_check"]["frozen"] = str(exc)
                 except Exception as exc:  # noqa: BLE001 - retain other jobs' read-only checks
                     row["input_check"] = {"status": "unavailable", "error_type": type(exc).__name__}
     if brief:
@@ -1100,6 +1119,8 @@ def inspect_feed(release_id: int, brief: bool = False,
             check = job.get("input_check", {})
             suffix = (f" input={check['status']}" +
                       ("(" + ",".join(check.get("changed_fields", [])) + ")" if check.get("changed_fields") else "")) if check else ""
+            if check.get('frozen'):
+                suffix += " frozen=" + check['frozen']
             typer.echo(f"  topic_id={job['topic_id']} status={job['status']} {reason}{suffix}")
         if any(job["status"] == "failed" and job.get("input_check", {}).get("status") == "changed"
                for job in result["jobs"]):
@@ -1824,14 +1845,31 @@ def llm_status(refresh_catalogs: bool = False) -> None:
     """무료 라우터·Batch 상태 확인. 옵션 지정 시 현재 무료 모델만 조회한다."""
     from .free_llm_router import FreeFirstRouter
     from .llm_state import RouterState
-    settings = Settings()
+    from .worker_settings import read_worker_settings
+    settings = read_worker_settings()
+    from .paid_budget_policy import status as paid_budget_status
     report = {'mode': settings.llm_routing_mode, **RouterState(settings).summary(),
               'paid_backup': {'enabled': settings.llm_paid_backup_enabled,
                   'anthropic_configured': bool(settings.anthropic_api_key),
                   'gemini_paid_configured': bool(settings.gemini_paid_api_key),
                   'anthropic_model': settings.llm_anthropic_backup_model,
                   'gemini_model': settings.llm_gemini_paid_backup_model,
-                  'daily_request_limit': settings.llm_paid_backup_daily_request_limit}}
+                  'daily_request_limit': paid_budget_status(settings)['limit']}}
+    report['latency_policy'] = {'enabled': settings.llm_latency_policy_enabled,
+        'free_total_seconds': settings.llm_free_total_seconds,
+        'free_total_attempts': settings.llm_free_total_attempts,
+        'comment_part_size': settings.llm_comment_part_size,
+        'openai_direct_enabled': settings.llm_openai_direct_enabled,
+        'openai_configured': bool(settings.openai_api_key),
+        'settings_source': 'worker' if (PROJECT_ROOT / '.env.worker').is_file() else 'application'}
+    from .selected_recovery import budget, profile
+    report['paid_budget'] = budget(settings)
+    report['selected_recovery'] = profile(settings)
+    from .recovery_mode import current
+    report['recovery_only_mode'] = current(settings)
+    report['analysis_policy'] = {'qualified_free_only': settings.llm_qualified_free_only,
+        'qualified_free_models': settings.llm_qualified_free_models,
+        'frozen_inputs_enabled': settings.analysis_frozen_inputs_enabled}
     if refresh_catalogs:
         router = FreeFirstRouter(settings)
         try:
@@ -1842,18 +1880,13 @@ def llm_status(refresh_catalogs: bool = False) -> None:
 
 
 @app.command('llm-batch-tick')
-def llm_batch_tick(resume: bool = True) -> None:
+def llm_batch_tick(resume: bool = True, prefetch: bool = False) -> None:
     """Luna Batch·유료 비상 백업을 처리하고 완료된 게시·연구 분석을 재개한다."""
-    from .llm_batch import resume_waiting_releases, resume_waiting_research, tick
+    from .llm_batch import run_batch_cycle
     settings, factory = context()
     if settings.llm_routing_mode != 'free_first_batch':
         raise typer.BadParameter('LLM_ROUTING_MODE=free_first_batch 설정이 필요합니다.')
-    report = tick(settings)
-    if resume:
-        from .scheduler import _schedule_lock
-        with _schedule_lock(factory) as acquired:
-            report['resumed'] = resume_waiting_releases(settings, factory) if acquired else []
-            report['research'] = resume_waiting_research(settings, factory) if acquired else None
+    report = run_batch_cycle(settings, factory, resume=resume, prefetch=prefetch)
     typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
 
 

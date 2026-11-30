@@ -131,7 +131,11 @@ def apply(archive: Path, target: Path):
     if not (target / "streamlit_app.py").is_file() or current not in {"0.16.55", "0.16.56", "0.16.57", "0.16.58", "0.16.59", "0.16.60", "0.16.61", "0.16.62", VERSION}:
         raise ValueError("target must be an existing 0.16.55/0.16.56/0.16.57/0.16.58/0.16.59/0.16.60/0.16.61/0.16.62 checkout (or identical 0.16.63)")
     with ZipFile(archive) as z:
-        prefix = "progcons-news-poc/"
+        prefixes = [prefix for prefix in ("progcons-news/", "progcons-news-poc/")
+                    if prefix + "src/progcons/__init__.py" in z.namelist()]
+        if len(prefixes) != 1:
+            raise ValueError("expected exactly one supported project root")
+        prefix = prefixes[0]
         if version(z.read(prefix + "src/progcons/__init__.py")) != VERSION:
             raise ValueError("archive is not 0.16.63; nothing was changed")
         contents = {name: z.read(prefix + name) for name in FILES}

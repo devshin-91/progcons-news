@@ -15,8 +15,8 @@
 | 서버 | 물리 RAM 32GB 노트북, Windows + WSL2 Ubuntu |
 | 실제 자원 관측 범위 | WSL 안의 Python 프로세스 및 Docker 컨테이너; WSL MemTotal 약 15,915MiB, 논리 CPU 12개 |
 | 생성기 | 별도 RAM 16GB Windows 노트북, Playwright Chromium headed |
-| 외부 진입점 | Windows Wi-Fi 192.168.0.78:80 |
-| WSL 주소 | 172.18.1.139:80 |
+| 외부 진입점 | Windows Wi-Fi <lan-ip>:80 |
+| WSL 주소 | <wsl-ip>:80 |
 | Nginx | Docker Nginx, /api/ → FastAPI 8000, / → Streamlit 8501 |
 | 공통 데이터 계층 | PostgreSQL + Redis, 공유 홈 스냅샷 활성화 |
 | 애플리케이션 | 0.16.55 |
@@ -49,19 +49,19 @@ flowchart TD
 
 32GB에서 확인한 상태:
 
-- Wi-Fi 및 WSL 주소는 각각 192.168.0.78 / 172.18.1.139로 유지됐다.
-- Windows → WSL 172.18.1.139:80 연결은 성공했다.
+- Wi-Fi 및 WSL 주소는 각각 <lan-ip> / <wsl-ip>로 유지됐다.
+- Windows → WSL <wsl-ip>:80 연결은 성공했다.
 - IP Helper 서비스는 Running / Automatic이었다.
 - portproxy 설정 목록에는 LAN 80번 규칙이 있었으나 실제 수신 목록에는 127.0.0.1:80과 ::1:80만 있었다.
-- Windows → 자신의 LAN 주소 192.168.0.78:80 연결도 실패했다.
+- Windows → 자신의 LAN 주소 <lan-ip>:80 연결도 실패했다.
 
 관리자 PowerShell에서 해당 80번 규칙만 삭제·재등록했다.
 
 ```powershell
-netsh interface portproxy delete v4tov4 listenaddress=192.168.0.78 listenport=80
-netsh interface portproxy add v4tov4 listenaddress=192.168.0.78 listenport=80 connectaddress=172.18.1.139 connectport=80 protocol=tcp
+netsh interface portproxy delete v4tov4 listenaddress=<lan-ip> listenport=80
+netsh interface portproxy add v4tov4 listenaddress=<lan-ip> listenport=80 connectaddress=<wsl-ip> connectport=80 protocol=tcp
 Get-NetTCPConnection -State Listen -LocalPort 80
-Test-NetConnection 192.168.0.78 -Port 80
+Test-NetConnection <lan-ip> -Port 80
 ```
 
 이후 LAN 주소의 수신 대기가 생성되고 Windows 및 16GB에서 API ready와 UI health 모두 HTTP 200으로 응답했다. SSH 22번 규칙은 유지했다. Wi-Fi 프로필은 Public이었으나 이번 복구에 방화벽 변경은 필요하지 않았다. 규칙이 실제 수신에 반영되지 않았던 더 근본적인 원인은 이 기록으로 확정하지 않았다. 이후 재부팅 때는 주소·규칙·실제 수신·양쪽 HTTP 응답을 순서대로 확인한다.
@@ -170,7 +170,7 @@ Python CPU 100%는 논리 코어 하나 기준이다. WSL의 논리 CPU 12개 �
 ### 32GB WSL: 공통 준비
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 mkdir -p logs/performance reports/performance
 export HOME_SHARED_SNAPSHOT_ENABLED=true
@@ -209,7 +209,7 @@ curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
 ### 32GB WSL: 별도 터미널에서 기록
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python scripts/monitor_resources.py --view all --interval 5 \
   --output logs/performance/api-db-A1r2-server.jsonl
@@ -220,9 +220,9 @@ python scripts/monitor_resources.py --view all --interval 5 \
 ### 16GB PowerShell: 브라우저 부하
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 .\venv\Scripts\python.exe scripts/bench_streamlit_ui.py `
-  --base-url http://192.168.0.78/ `
+  --base-url http://<lan-ip>/ `
   --briefing-date 2026-10-10 `
   --scenario growth --headed `
   --users 5 --visits 12 --timeline-seconds 180 --seed 42 `

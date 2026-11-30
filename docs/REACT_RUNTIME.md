@@ -7,22 +7,22 @@ React를 기존 80번 접속의 기본 화면으로 제공하는 선택적 운�
 `progcons-react-runtime-update.py`를 다운로드해 32GB WSL의 기존 venv/프로젝트 루트에서 실행한다.
 
 ```bash
-cd ~/progcons-news-poc
+cd ~/progcons-news
 source venv/bin/activate
-python /mnt/c/Users/ckstn/Downloads/progcons-react-runtime-update.py --target .
+python /mnt/c/Users/<user>/Downloads/progcons-react-runtime-update.py --target .
 python scripts/run_app.py start --mode react
 ```
 
 설치기는 기존 파일을 `backups/react-runtime-*`에 보관하고 프론트·새 운영 도구·문서만 갱신한다. API·UI 핵심, `.env`, data, 운영 로그·실험 계획은 덮어쓰지 않는다. 동봉된 `dist-runtime`의 소스 해시가 일치하면 npm 설치 없이 빌드를 재사용한다. 전체 통합 ZIP을 새로 설치했다면 설치기 없이 마지막 `start` 명령부터 실행한다.
 
-기동 성공 시 `ready=true`, `mode=react`, `url=http://127.0.0.1:80`이 출력된다. 기존 `PROGCONS_HTTP_PORT`를 별도로 지정했다면 실제 포트를 출력한다. 기본 LAN 주소는 현재 환경에서 `http://192.168.0.78`이다. 8081 비교 포트는 이 운영 모드에서 열지 않는다.
+기동 성공 시 `ready=true`, `mode=react`, `url=http://127.0.0.1:80`이 출력된다. 기존 `PROGCONS_HTTP_PORT`를 별도로 지정했다면 실제 포트를 출력한다. 기본 LAN 주소는 현재 환경에서 `http://<lan-ip>`이다. 8081 비교 포트는 이 운영 모드에서 열지 않는다.
 
 ## 재부팅 후 실행
 
 Docker 엔진이 실행 중인 상태에서 같은 checkout과 venv를 사용한다.
 
 ```bash
-cd ~/progcons-news-poc
+cd ~/progcons-news
 source venv/bin/activate
 python scripts/run_app.py start
 ```
@@ -65,8 +65,8 @@ Nginx는 임시 컨테이너에서 렌더링된 설정의 `nginx -t`를 먼저 �
 WSL health가 성공한 뒤 32GB Windows PowerShell에서 실행한다. `ListenAddress`는 현재 Wi-Fi/Ethernet 주소로 바꾼다. `Check`는 전송 규칙을 변경하지 않는다.
 
 ```powershell
-$helper='\\wsl.localhost\Ubuntu-24.04\home\ckstn\progcons-news-poc\deploy\scripts\wsl_runtime_lan.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper -Action Check -ListenAddress 192.168.0.78
+$helper='\\wsl.localhost\Ubuntu-24.04\home\<user>\progcons-news\deploy\scripts\wsl_runtime_lan.ps1'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper -Action Check -ListenAddress <lan-ip>
 ```
 
 WSL 주소에는 접속되지만 Windows 수신/전달에 문제가 있으면 **32GB 관리자 PowerShell**에서 같은 helper를 `-Action Apply`로 실행한다. 현재 WSL eth0 IP를 읽고 지정한 주소/포트만 재등록한다. 이전 규칙 목록을 기록하고 해당 포트만 LocalSubnet 범위로 허용한다. IP Helper 전체를 재시작하거나 22번·기존 8081 규칙을 삭제하지 않는다. 기본 대상 포트는 80이며 다른 포트는 `-Ports`로 명시한다.
@@ -77,7 +77,7 @@ WSL 주소에는 접속되지만 Windows 수신/전달에 문제가 있으면 **
 
 ```powershell
 python "$env:USERPROFILE\Downloads\progcons-react-runtime-update.py" --target .
-python scripts/check_react_runtime.py --base-url http://192.168.0.78 --date 2026-10-10 --other-date 2026-10-09 --headed --output reports/react-runtime-check.json
+python scripts/check_react_runtime.py --base-url http://<lan-ip> --date 2026-10-10 --other-date 2026-10-09 --headed --output reports/react-runtime-check.json
 ```
 
 검사는 홈·7분야·날짜 변경·직접 상세 링크/새로고침·출처·그래프·테마·뒤로/앞으로 가기·목록 복귀를 확인한다. 별도 브라우저 context에만 503과 빈 피드를 주입해 오류·재시도·빈 화면도 확인한다. 서버 응답·DB·캐시 세대를 변경하지 않고 모델을 호출하지 않는다. 이 기능 검사는 A/B 성능 표본에 합치지 않는다. `passed=true`로 끝나야 새 운영 모드의 기능 점검 완료로 기록한다.

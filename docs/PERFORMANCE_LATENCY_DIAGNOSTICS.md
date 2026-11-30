@@ -17,7 +17,7 @@
 프로젝트 venv에서 실행한다. 새 압축본을 프로젝트에 덮어쓸 필요 없이 아래 설정 파일만 만든다. 기존 프로젝트/컨테이너에 같은 이름의 진단 파일이 있다면 그 내용부터 확인해 보존한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 mkdir -p deploy/nginx logs/performance
 cat > deploy/nginx/performance-timing.conf <<'NGINX'
 # Optional HTTP-context diagnostic include. Copy manually; compose does not mount it.
@@ -67,7 +67,7 @@ python -m progcons.cli warm-feed-cache
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/ngrinder-pressure-diag1-server.jsonl
 ```
 
-0.16.54 / True와 warm status=warmed / warmed=1을 확인한다. 서버 기록 3분 뒤 16GB에서 기존 ngrinder-pressure-snapshot1을 복제해 ngrinder-pressure-diag1로 시작한다. Agent 1 / Process 1 / Thread 5 / Duration 180초 / ramp·sleep 0 / Connection Reset 해제 / Target 192.168.0.78을 유지한다. 성공했던 script와 cache-pressure workload.json을 그대로 사용하고 새로 업로드하지 않는다. plan_id는 469bbccaf3b02be2ea85ad571b67434e4462b881c59aa531fb274fa44f4b1818이다. 다른 부하기·브라우저 조작·게시/수집은 동시에 실행하지 않는다.
+0.16.54 / True와 warm status=warmed / warmed=1을 확인한다. 서버 기록 3분 뒤 16GB에서 기존 ngrinder-pressure-snapshot1을 복제해 ngrinder-pressure-diag1로 시작한다. Agent 1 / Process 1 / Thread 5 / Duration 180초 / ramp·sleep 0 / Connection Reset 해제 / Target <lan-ip>을 유지한다. 성공했던 script와 cache-pressure workload.json을 그대로 사용하고 새로 업로드하지 않는다. plan_id는 469bbccaf3b02be2ea85ad571b67434e4462b881c59aa531fb274fa44f4b1818이다. 다른 부하기·브라우저 조작·게시/수집은 동시에 실행하지 않는다.
 
 Controller 시험 종료 뒤 32GB 기록을 3분 더 유지하고 Ctrl+C로 종료한 후 아래 로그 복사를 수행한다. API ready smoke 등도 파일에 남기므로 기존 로그를 비우지 않는다.
 

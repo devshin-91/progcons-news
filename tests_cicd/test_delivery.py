@@ -17,6 +17,30 @@ SPEC.loader.exec_module(cicd)
 COMMIT = 'a' * 40
 
 
+@pytest.mark.parametrize('project_name', ['progcons-news', 'progcons-news-poc'])
+def test_capture_lock_excludes_editable_app_under_both_distribution_names(
+        tmp_path, monkeypatch, project_name):
+    class Distribution:
+        def __init__(self, name, direct):
+            self.metadata = {'Name': name}
+            self.version = '1.0'
+            self.direct = direct
+
+        def read_text(self, name):
+            return self.direct
+
+    monkeypatch.setattr(cicd.sys, 'prefix', '/synthetic-venv')
+    monkeypatch.setattr(cicd.metadata, 'version', lambda name: '1.0')
+    monkeypatch.setattr(cicd.metadata, 'distributions', lambda: [
+        Distribution(project_name, '{"dir_info":{"editable":true}}'),
+        Distribution('reviewed-dependency', None)])
+    monkeypatch.setattr(cicd, 'run', lambda args: '')
+    cicd.capture_lock(tmp_path)
+    lock = (tmp_path / 'ci/constraints.txt').read_text()
+    assert 'reviewed-dependency==1.0' in lock
+    assert project_name not in lock
+
+
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     root = tmp_path / 'app'

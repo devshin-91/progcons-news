@@ -12,7 +12,7 @@
 
 ```bash
 cd ~/progcons-news-poc
-python /mnt/c/Users/ckstn/Downloads/progcons-frontend-ab-hash-fix.py --target .
+python /mnt/c/Users/<user>/Downloads/progcons-frontend-ab-hash-fix.py --target .
 ```
 
 16GB PowerShell (기존 프로젝트 루트):

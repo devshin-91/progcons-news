@@ -19,7 +19,11 @@ from pydantic import BaseModel, ValidationError
 
 from .api_limits import APITokenBudgetError, SharedAPILimiter
 from .config import Settings
-from .prompt_review import PROMPT_REVIEW_VERSION, prompt_fingerprint, reviewed_system_prompt
+from .prompt_review import (
+    PROMPT_REVIEW_VERSION,
+    prompt_fingerprint,
+    reviewed_system_prompt,
+)
 from .runtime_logs import log_runtime_event
 from .usage_audit import write_usage
 
@@ -181,6 +185,10 @@ class OpenAIResponsesGPT:
 
     def _request(self, *, schema: type[T], budget: _RequestBudget,
                  reduce_batch: bool = False, **options) -> T:
+        from .bounded_recovery import active
+        bounded = active()
+        if bounded is not None:
+            return bounded.request(schema=schema, options=options, deadline=budget.deadline)
         if self.settings and self.settings.llm_routing_mode == "free_first_batch":
             from .free_llm_router import FreeFirstRouter
             router = FreeFirstRouter(self.settings)

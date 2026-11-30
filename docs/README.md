@@ -43,6 +43,8 @@
 
 | 목적 | 읽을 문서 |
 | --- | --- |
+| ProgCons 문제 정의·사회과학 근거·효용 가설 | [문제 동기와 효용 측정](PROBLEM_MOTIVATION_AND_UTILITY.md) |
+| 기사별 도입 전후 사용자 효용 실험 | [효용 평가 v2 프로토콜 초안](UTILITY_EVALUATION_V2_PROTOCOL_DRAFT.md) |
 | Ubuntu·WSL 첫 설치 | [OS·Docker 권한부터 실행까지](UBUNTU_SETUP.md) |
 | 초기화 후 백업 복원 실패 | [외래키 충돌·새 DB 복원·교체·되돌리기](LOCAL_POSTGRES_BACKUP.md#7-init-db-이후-복원-충돌-해결-ubuntu-bash) |
 | 처음 설치 | [프로젝트 README](../README_OPERATIONS.md#한-서버에서-시작하기) → [환경변수](ENVIRONMENT.md) → [상세 설치와 운영](OPERATIONS.md) |
@@ -92,3 +94,6 @@
 
 - [홈 공통 스냅샷 최적화](PERFORMANCE_HOME_CACHE_OPTIMIZATION.md): 32GB 적용·16GB 동일 계획 비교·설정으로 이전 캐시 방식 복귀.
 - [회복 지연 구간 진단](PERFORMANCE_LATENCY_DIAGNOSTICS.md): Docker Nginx 시간 로그 추가·같은 nGrinder 계획 재현·수집·진단 설정 제거.
+
+
+Claude Code 인계는 [현재 상태](claude_handoff/START_HERE_KO.md), [Ubuntu 설치·자격증명 연결](claude_handoff/UBUNTU_CLAUDE_SETUP_KO.md), [문서 색인](claude_handoff/DOCUMENT_MAP_KO.md), [첫 세션 문구](claude_handoff/SESSION_START_KO.txt)에서 시작한다.

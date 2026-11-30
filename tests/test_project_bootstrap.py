@@ -25,7 +25,7 @@ assert 'progcons' not in sys.modules
 assert 'progcons.ui_support' not in sys.modules
 
 from progcons.ui_support import format_local_datetime
-assert 'progcons-news-poc' in str(Path(sys.modules['progcons'].__file__).resolve())
+assert Path(sys.modules['progcons'].__file__).resolve() == src / 'progcons' / '__init__.py'
 assert callable(format_local_datetime)
 """
     completed = subprocess.run(

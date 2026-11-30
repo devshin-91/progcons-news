@@ -38,7 +38,7 @@
 Windows Downloads에 progcons-news-poc-0.16.58-screen-timing.zip을 저장하고 다음을 실행한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 python -m progcons.cli background stop ui
 python -m progcons.cli background stop api
@@ -48,7 +48,7 @@ import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
-archive = Path('/mnt/c/Users/ckstn/Downloads/progcons-news-poc-0.16.58-screen-timing.zip')
+archive = Path('/mnt/c/Users/<user>/Downloads/progcons-news-poc-0.16.58-screen-timing.zip')
 with ZipFile(archive) as z:
     updater = z.read('progcons-news-poc/scripts/apply_read_init_update.py')
 with tempfile.TemporaryDirectory() as folder:
@@ -66,7 +66,7 @@ PY
 같은 ZIP을 Downloads에 저장한다. 서버용 .env·DB·서비스는 적용하지 않고 부하기의 세 파일만 교체한다.
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 $archive = "$env:USERPROFILE\Downloads\progcons-news-poc-0.16.58-screen-timing.zip"
 @'
 import sys
@@ -91,7 +91,7 @@ print('부하기 3개 파일 적용 완료')
 양쪽의 기존 앱 브라우저 탭을 닫는다. 32GB WSL의 **한 준비 터미널**에서 실행한다. 첫 진단 라벨은 screenSmoke1이다. 재시도 시 화면·읽기 로그와 부하기 run-label을 모두 새 이름으로 맞춘다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 source venv/bin/activate
 mkdir -p logs/performance reports/performance
 export HOME_SHARED_SNAPSHOT_ENABLED=true
@@ -112,9 +112,9 @@ ready 버전은 0.16.58, database=ok, UI health는 ok다. 이 두 health 요청�
 ## 4. 16GB: 사용자 1명부터
 
 ```powershell
-Set-Location C:\Users\ckstn\Music\progcons-news-poc-2\progcons-news-poc
+Set-Location C:\Users\<user>\Music\progcons-news-poc-2\progcons-news-poc
 .\venv\Scripts\python.exe scripts/bench_streamlit_ui.py `
-  --base-url http://192.168.0.78/ --briefing-date 2026-10-10 `
+  --base-url http://<lan-ip>/ --briefing-date 2026-10-10 `
   --profile early --headed --users 1 --visits 1 --dwell-seconds 5 `
   --screen-timing --run-label screenSmoke1 `
   --output-dir reports/performance/screen-smoke1

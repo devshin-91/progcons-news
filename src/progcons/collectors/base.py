@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from urllib.parse import urlsplit
 
@@ -24,7 +25,22 @@ class Collector(ABC):
 
     @retry(retry=retry_if_not_exception_type(UnsafeURL), stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8), reraise=True)
     def get(self, url: str, **kwargs) -> httpx.Response:
-        wait_for_provider(self.settings, url)
+        return self.get_once(url, **kwargs)
+
+    def get_once(self, url: str, **kwargs) -> httpx.Response:
+        deadline = getattr(self, 'deadline', None)
+        if deadline is None:
+            wait_for_provider(self.settings, url)
+        else:
+            if time.monotonic() >= deadline:
+                raise TimeoutError('discovery_deadline')
+            wait_for_provider(self.settings, url, deadline=deadline)
+        timeout = self.settings.request_timeout_seconds
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.monotonic())
+            if timeout <= 0:
+                raise TimeoutError('discovery_deadline')
+            kwargs['total_timeout'] = timeout
         headers = {"User-Agent": self.settings.user_agent, **kwargs.pop("headers", {})}
         endpoint = urlsplit(getattr(self, "endpoint", ""))
         initial = urlsplit(url)
@@ -34,7 +50,7 @@ class Collector(ABC):
         response = public_get(
             url,
             headers=headers,
-            timeout=self.settings.request_timeout_seconds,
+            timeout=timeout,
             authorize=authorize,
             **kwargs,
         )

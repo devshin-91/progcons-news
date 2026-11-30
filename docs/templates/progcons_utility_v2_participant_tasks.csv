@@ -1,0 +1,1 @@
+participant_id,pseudonymization_key_id,issue_id,randomization_block,condition_id,article_ids,task_id,domain_id,answer_hash,score,denominator,max_score,response_time_ms,timeout,missing_reason,blind_rater_id,adjudication_id,protocol_version

@@ -46,7 +46,7 @@ python -m locust --version
 검증에 사용한 Locust 2.43.4를 고정했다. 다른 버전으로 올리면 버전·의존성과 어댑터 검증을 다시 기록한다. 브라우저·Docker·WSL은 Locust 실행에 필요 없다.
 
 ```powershell
-python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
+python scripts/prepare_loadtest.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --workload mixed --rate 10 --duration 180 --output reports/performance/plans/mixed-10rps.json
 ```
 
 결과의 `published_topics`, `requests=1800`, `plan_id`를 확인한다. 이미 만들어진 계획 파일은 재사용한다. 같은 출력 경로를 다시 만들면 FileExistsError로 중단한다. 새 조건은 새 파일명을 사용한다. 계획은 실제 데이터에서 실행 시 생성되며 압축본에 가짜 이슈 ID를 넣은 실행 계획을 포함하지 않았다.
@@ -56,7 +56,7 @@ python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing
 32GB WSL의 기존 서버 프로젝트에서 실행한다. 새 생성기 파일을 서버에 반영할 필요는 없다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/locust-mixed-run1-server.jsonl
 ```
 
@@ -66,7 +66,7 @@ API/UI PID·DB/Redis 통계가 표시되는지 확인하고 **3분간 무부하 
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-mixed-run1 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/locust-mixed-run1 --csv reports/performance/locust-mixed-run1/native --csv-full-history --html reports/performance/locust-mixed-run1/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/locust-mixed-run1 --csv reports/performance/locust-mixed-run1/native --csv-full-history --html reports/performance/locust-mixed-run1/native.html --stop-timeout 15
 ```
 
 `--host`는 **`/api` 없는 origin**이다. 계획에 `/api`가 들어 있다. 별도 `--run-time` 없이 계획의 180초와 진행 중 요청 정리 후 자동 종료한다. 시작 전 사전 조회와 5초 대기가 추가된다. 보호용 외부 시간 제한을 넣을 때는 준비·정리 시간까지 충분히 둔다. 중간 종료하면 부분 기록과 미기록 수가 남는다. 기본 `python -m locust` 웹 UI를 켜서 사용자 수를 중간에 바꾸는 실험은 이번 비교에 포함하지 않는다. 분산/다중 process 모드는 거부한다.
@@ -91,7 +91,7 @@ python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.
 32GB WSL:
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/locust-mixed-run2-server.jsonl
 ```
 
@@ -99,7 +99,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-mixed-run2 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/locust-mixed-run2 --csv reports/performance/locust-mixed-run2/native --csv-full-history --html reports/performance/locust-mixed-run2/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 20 --spawn-rate 20 --workload-plan reports/performance/plans/mixed-10rps.json --result-dir reports/performance/locust-mixed-run2 --csv reports/performance/locust-mixed-run2/native --csv-full-history --html reports/performance/locust-mixed-run2/native.html --stop-timeout 15
 ```
 
 자동 종료 후 서버 기록을 3분 더 유지하고 Ctrl+C로 종료한다. 16GB의 `locust-mixed-run2` 폴더 전체 ZIP과 32GB의 `locust-mixed-run2-server.jsonl`을 함께 확인한다. 계획은 다시 생성하지 않는다. run2의 `runner_version=2026-10-16.3`, `clock.name=perf_counter`, 원래 plan_id와 파일 SHA 일치, 요청·오류·생략 수를 먼저 확인한다. 보고된 clock 해상도는 API 시계 해상도이며 운영체제 스케줄링·네트워크의 정밀도를 보장하지 않는다.
@@ -196,7 +196,7 @@ Class.forName("org.ngrinder.http.HTTPRequest", true, ProgconsReadApi.classLoader
 | 성능 시험 설정 | mixed 시작 조건 |
 | --- | --- |
 | Script | 등록한 `ProgconsReadApi.groovy` |
-| Target Host | `192.168.0.78` |
+| Target Host | `<lan-ip>` |
 | Agent / Processes | **1 / 1** (코드에서도 검증) |
 | Threads | **20** (Locust users 상한과 맞춤) |
 | Duration | **240초**; 요청 계획은 180초, 초기화·정리 여유 포함 |
@@ -220,7 +220,7 @@ python scripts/import_ngrinder_results.py --plan reports/performance/plans/mixed
 32GB WSL에서 새 기록을 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/ngrinder-mixed-run2-server.jsonl
 ```
 
@@ -235,7 +235,7 @@ run2는 miss 0·1,800건 완료지만 p95 107.83ms로 첫 실행과 비슷했다
 32GB WSL:
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/ngrinder-mixed-run3-server.jsonl
 ```
 
@@ -250,13 +250,13 @@ run3 process 명령행에서 reset true 옵션 제거를 확인했다. 1,800건 
 mixed 실행을 확인한 뒤 새 계획을 만든다.
 
 ```powershell
-python scripts/prepare_loadtest.py --base-url http://192.168.0.78/api --briefing-date 2026-10-10 --workload cache-pressure --rate 5 --duration 120 --seed 42 --output reports/performance/plans/cache-pressure-5rps.json
+python scripts/prepare_loadtest.py --base-url http://<lan-ip>/api --briefing-date 2026-10-10 --workload cache-pressure --rate 5 --duration 120 --seed 42 --output reports/performance/plans/cache-pressure-5rps.json
 ```
 
 계획을 준비한 뒤 32GB WSL에서 기록한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/locust-pressure-run1-server.jsonl
 ```
 
@@ -264,7 +264,7 @@ python scripts/monitor_resources.py --view all --interval 5 --output logs/perfor
 
 ```powershell
 New-Item -ItemType Directory -Force reports/performance/locust-pressure-run1 | Out-Null
-python -m locust -f scripts/locust_read_api.py --headless --host http://192.168.0.78 --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-run1 --csv reports/performance/locust-pressure-run1/native --csv-full-history --html reports/performance/locust-pressure-run1/native.html --stop-timeout 15
+python -m locust -f scripts/locust_read_api.py --headless --host http://<lan-ip> --users 5 --spawn-rate 5 --workload-plan reports/performance/plans/cache-pressure-5rps.json --result-dir reports/performance/locust-pressure-run1 --csv reports/performance/locust-pressure-run1/native --csv-full-history --html reports/performance/locust-pressure-run1/native.html --stop-timeout 15
 ```
 
 자동 종료 후 32GB 기록을 3분 더 유지하고 Ctrl+C로 종료한다. 16GB 결과 폴더 ZIP과 계획 JSON, 32GB 서버 JSONL을 보관한다. 목표 요청은 준비 24 + 압력 240 + 회복 48 = 312건이다. 최고치가 5 RPS이므로 120초 전체 600건을 기대하지 않는다. 요청 비중과 캐시 변형이 mixed와 다르므로 mixed p95와 직접 최적화 전후 비교하지 않는다.
@@ -299,7 +299,7 @@ SHA-256 예상값은 `22c3699052422af7103b7a92be4073252fc525e92c5af6efc5532b8c33
 | 항목 | pressure run2 설정 |
 | --- | --- |
 | 시험 이름 | `ngrinder-pressure-run2` |
-| Target Host | `192.168.0.78` |
+| Target Host | `<lan-ip>` |
 | Agent / Processes / Threads | **1 / 1 / 5** (Vusers 합계 5) |
 | 실행 방식 | **Duration 0시간 3분 0초**, Run Count 방식 아님 |
 | Ramp-up / 추가 sleep / 초기 sample 제외 | 해제 또는 0 |
@@ -308,7 +308,7 @@ SHA-256 예상값은 `22c3699052422af7103b7a92be4073252fc525e92c5af6efc5532b8c33
 32GB WSL Ubuntu 프로젝트의 활성 venv에서 별도 기록을 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 python scripts/monitor_resources.py --view all --interval 5 --output logs/performance/ngrinder-pressure-run2-server.jsonl
 ```
 
@@ -384,7 +384,7 @@ diag1 대조도 완료했다. 전체 생성기 p95 68.57ms / Nginx p95 20ms / up
 32GB 활성 venv에서 ON과 ready를 확인하고 새 generation으로 시작한다.
 
 ```bash
-cd /home/ckstn/progcons-news-poc
+cd /home/<user>/progcons-news-poc
 export HOME_SHARED_SNAPSHOT_ENABLED=true
 python -c "import progcons; from progcons.config import Settings; print(progcons.__version__, Settings().home_shared_snapshot_enabled)"
 curl --max-time 5 -fsS -w '\n' http://127.0.0.1/api/ready
